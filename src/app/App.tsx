@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  MousePointer2, Hand, GitBranch, CircleDot, Undo2, Redo2, ZoomIn, ZoomOut,
+  MousePointer2, Hand, CircleDot, Undo2, Redo2, ZoomIn, ZoomOut,
   Maximize2, Magnet, Layers3, FolderOpen, Save, ChevronDown, Plus,
   Minus, Activity, Route, Map, SlidersHorizontal, Trash2, Download
 } from 'lucide-react'
@@ -34,7 +34,6 @@ export default function App() {
   const [selectedStation, setSelectedStation] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [lineStart, setLineStart] = useState<string | null>(null)
-  const [drawingLineId, setDrawingLineId] = useState<string | null>(null)
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 })
   const [dragging, setDragging] = useState<{ id: string; pointer: Point } | null>(null)
   const [panning, setPanning] = useState<{ pointer: Point; origin: Point } | null>(null)
@@ -44,7 +43,7 @@ export default function App() {
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
   useEffect(() => { if (!activeLineId && project.lines.length) setActiveLineId(project.lines[0].id) }, [project.lines, activeLineId])
-  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null); setDrawingLineId(null) } if ((e.key === 'Backspace' || e.key === 'Delete') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); deleteSelection() } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project])
+  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null) } if ((e.key === 'Backspace' || e.key === 'Delete') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); deleteSelection() } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project])
 
   const worldPoint = (clientX: number, clientY: number): Point => {
     const rect = viewportRef.current!.getBoundingClientRect()
@@ -120,7 +119,7 @@ export default function App() {
       try {
         const data = JSON.parse(String(reader.result)) as Project
         if (!Array.isArray(data.stations) || !Array.isArray(data.lines)) throw new Error('Invalid project')
-        setProject(data); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setDrawingLineId(null); setPan({ x: 0, y: 0 }); setZoom(1)
+        setProject(data); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1)
       } catch { alert('无法读取此项目文件。请确认它是 MetroLab JSON 文件。') }
     }
     reader.readAsText(file)
@@ -148,13 +147,13 @@ export default function App() {
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => importProject(e.target.files?.[0])} />
           <span className="top-divider" />
           <button className="text-button" onClick={fitCanvas}>Fit view</button>
-          <button className="publish-button" onClick={() => { if (confirm('创建新项目？当前项目已自动保存在本机。')) { setProject(defaultProject); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setDrawingLineId(null); setPan({ x: 0, y: 0 }); setZoom(1) } }}><Plus size={15} /> New project</button>
+          <button className="publish-button" onClick={() => { if (confirm('创建新项目？当前项目已自动保存在本机。')) { setProject(defaultProject); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1) } }}><Plus size={15} /> New project</button>
         </div>
       </header>
       <section className="workspace">
         <aside className="tool-rail">
           <div className="rail-label">TOOLS</div>
-          {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null); setDrawingLineId(null) }} title={`${label} (${shortcut})`}><Icon size={19} /><span>{label}</span><kbd>{shortcut}</kbd></button>)}
+          {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${label} (${shortcut})`}><Icon size={19} /><span>{label}</span><kbd>{shortcut}</kbd></button>)}
           <div className="rail-separator" />
           <button className="tool-button" onClick={deleteSelection} title="Delete selected object"><Trash2 size={18} /><span>Delete</span><kbd>⌫</kbd></button>
           <div className="rail-bottom">
@@ -201,7 +200,7 @@ export default function App() {
                     const elbow = { x: a.x + Math.sign(dx) * diagonal, y: a.y + Math.sign(dy) * diagonal }
                     return d + ` L ${elbow.x} ${elbow.y} L ${b.x} ${b.y}`
                   }, `M ${points[0].x} ${points[0].y}`)
-                  return <g key={l.id} onClick={e => { e.stopPropagation(); if (activeTool !== 'line') { setSelectedLine(l.id); setSelectedStation(null) } }} className="line-object">
+                  return <g key={l.id} onClick={e => { e.stopPropagation(); { setSelectedLine(l.id); setSelectedStation(null) } }} className="line-object">
                     <path d={path} fill="none" stroke="transparent" strokeWidth="20" strokeLinejoin="round" />
                     {l.infrastructure === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />}
                     {l.infrastructure === 'elevated' && <><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 -5)" opacity=".9" /><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 5)" opacity=".9" /></>}
