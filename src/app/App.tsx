@@ -124,6 +124,14 @@ export default function App() {
     background.setAttribute('height', '100%')
     background.setAttribute('fill', '#ffffff')
     clone.insertBefore(background, clone.firstChild)
+    // Keep the exported map legible on its white background.
+    clone.querySelectorAll('text').forEach(node => {
+      node.setAttribute('fill', '#20262d')
+      node.setAttribute('stroke', '#ffffff')
+    })
+    clone.querySelectorAll('path[stroke="#f1f3f5"]').forEach(node => {
+      node.setAttribute('stroke', '#aeb6be')
+    })
     const sourceText = new XMLSerializer().serializeToString(clone)
     const blob = new Blob([sourceText], { type: 'image/svg+xml;charset=utf-8' })
     const url = URL.createObjectURL(blob)
