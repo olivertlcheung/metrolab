@@ -43,6 +43,7 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
+  useEffect(() => { if (!activeLineId && project.lines.length) setActiveLineId(project.lines[0].id) }, [project.lines, activeLineId])
   useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null); setDrawingLineId(null) } if ((e.key === 'Backspace' || e.key === 'Delete') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); deleteSelection() } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project])
 
   const worldPoint = (clientX: number, clientY: number): Point => {
@@ -83,10 +84,6 @@ export default function App() {
       setPanning({ pointer: { x: e.clientX, y: e.clientY }, origin: pan }); e.currentTarget.setPointerCapture(e.pointerId)
     } else if ((e.target === e.currentTarget || e.target instanceof SVGSVGElement) && activeTool === 'select') {
       addStation(worldPoint(e.clientX, e.clientY))
-    } else if (activeTool === 'station' && (e.target === e.currentTarget || e.target instanceof SVGSVGElement)) {
-      addStation(worldPoint(e.clientX, e.clientY))
-    } else if ((e.target === e.currentTarget || e.target instanceof SVGSVGElement) && activeTool === 'select') {
-      setSelectedStation(null); setSelectedLine(null)
     }
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -176,6 +173,7 @@ export default function App() {
               <div className="recommended-colors">{palette.map(c => <button key={c} className={line.color.toLowerCase() === c.toLowerCase() ? 'chosen' : ''} style={{background:c}} title={c} onClick={() => updateLine(line.id,{color:c})}/>)}</div>
               <label className="field-label">Custom color · HEX / RGB</label>
               <div className="custom-color-row"><input type="color" value={line.color} onChange={e => updateLine(line.id,{color:e.target.value})}/><input value={line.color} aria-label="Hex color" onChange={e => /^#[0-9a-fA-F]{6}$/.test(e.target.value) && updateLine(line.id,{color:e.target.value})}/></div>
+              <div className="rgb-controls">{[0,1,2].map((channel) => <label key={channel}>{['R','G','B'][channel]}<input type="number" min="0" max="255" value={parseInt(line.color.slice(1+channel*2,3+channel*2),16) || 0} onChange={e => { const values=[0,1,2].map(i=>parseInt(line.color.slice(1+i*2,3+i*2),16)||0); values[channel]=Math.max(0,Math.min(255,Number(e.target.value)||0)); updateLine(line.id,{color:'#'+values.map(v=>v.toString(16).padStart(2,'0')).join('')}) }}/></label>)}</div>
               <label className="field-label">Pantone reference (optional)</label>
               <input className="property-input" placeholder="e.g. PANTONE 186 C" value={pantoneCode} onChange={e => setPantoneCode(e.target.value)}/>
               <p className="drawer-help">线路与颜色一一对应。可用色块取色器或输入 HEX / RGB。Pantone 编号目前作为备注，不自动换算官方色值。</p>
