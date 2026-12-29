@@ -5,7 +5,7 @@ import {
   Minus, Activity, Route, Map, SlidersHorizontal, Trash2, Download
 } from 'lucide-react'
 
-type Tool = 'select' | 'pan' | 'station' | 'line'
+type Tool = 'select' | 'pan'
 type Station = { id: string; x: number; y: number; name: string }
 type RailwayLine = { id: string; name: string; color: string; stations: string[]; infrastructure?: 'underground' | 'ground' | 'elevated' }
 type Project = { name: string; stations: Station[]; lines: RailwayLine[] }
@@ -13,18 +13,18 @@ type Point = { x: number; y: number }
 
 const STORAGE_KEY = 'metrolab-project-v1'
 const defaultProject: Project = { name: 'Untitled Network', stations: [], lines: [] }
-const palette = ['#e85d75', '#54a6e8', '#e8b84f', '#a78bfa', '#55c7a5', '#f08b45']
+const palette = ['#E53935','#D81B60','#8E24AA','#5E35B1','#3949AB','#1E88E5','#039BE5','#00ACC1','#00897B','#43A047','#7CB342','#C0CA33','#FDD835','#FFB300','#FB8C00','#F4511E','#6D4C41','#757575','#546E7A','#111111']
 
 const tools: { id: Tool; label: string; shortcut: string; icon: typeof MousePointer2 }[] = [
-  { id: 'select', label: 'Select / Move', shortcut: 'V', icon: MousePointer2 },
+  { id: 'select', label: 'Select / Create', shortcut: 'V', icon: MousePointer2 },
   { id: 'pan', label: 'Pan canvas', shortcut: 'H', icon: Hand },
-  { id: 'station', label: 'Add station', shortcut: 'S', icon: CircleDot },
-  { id: 'line', label: 'Draw line', shortcut: 'L', icon: GitBranch },
 ]
 
 export default function App() {
   const [activeTool, setActiveTool] = useState<Tool>('select')
-  const [drawerOpen, setDrawerOpen] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [activeLineId, setActiveLineId] = useState<string | null>(null)
+  const [pantoneCode, setPantoneCode] = useState('')
   const [zoom, setZoom] = useState(1)
   const [snap, setSnap] = useState(true)
   const [project, setProject] = useState<Project>(() => {
@@ -55,25 +55,25 @@ export default function App() {
   const addStation = (p: Point) => {
     const point = snapPoint(p)
     const station: Station = { id: crypto.randomUUID(), x: point.x, y: point.y, name: `Station ${project.stations.length + 1}` }
-    setProject(v => ({ ...v, stations: [...v.stations, station] }))
-    setSelectedStation(station.id); setSelectedLine(null)
+    let targetLineId = activeLineId
+    let nextLines = project.lines
+    if (!targetLineId || !project.lines.some(l => l.id === targetLineId)) {
+      const created: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }
+      targetLineId = created.id
+      nextLines = [...nextLines, created]
+      setActiveLineId(created.id)
+    }
+    nextLines = nextLines.map(l => l.id === targetLineId ? { ...l, stations: [...l.stations, station.id] } : l)
+    setProject(v => ({ ...v, stations: [...v.stations, station], lines: nextLines }))
+    setSelectedStation(station.id); setSelectedLine(targetLineId)
   }
 
   const handleStationClick = (id: string) => {
-    if (activeTool === 'line') {
-      if (!lineStart) { setLineStart(id); setSelectedStation(id); setSelectedLine(drawingLineId); return }
-      if (lineStart === id) { setLineStart(null); setDrawingLineId(null); return }
-      if (drawingLineId) {
-        setProject(v => ({ ...v, lines: v.lines.map(l => l.id === drawingLineId ? { ...l, stations: l.stations.length ? [...l.stations, id] : [lineStart, id] } : l) }))
-        setSelectedLine(drawingLineId)
-      } else {
-        const duplicate = project.lines.some(l => l.stations.length > 1 && l.stations.some((stationId, i) => i < l.stations.length - 1 && ((stationId === lineStart && l.stations[i + 1] === id) || (stationId === id && l.stations[i + 1] === lineStart))))
-        if (duplicate) { setLineStart(id); return }
-        const line: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [lineStart, id] }
-        setProject(v => ({ ...v, lines: [...v.lines, line] }))
-        setDrawingLineId(line.id); setSelectedLine(line.id)
-      }
-      setLineStart(id); return
+    const active = project.lines.find(l => l.id === activeLineId)
+    if (active && !active.stations.includes(id)) {
+      updateLine(active.id, { stations: [...active.stations, id] })
+      setSelectedStation(id); setSelectedLine(active.id)
+      return
     }
     setSelectedStation(id); setSelectedLine(null)
   }
@@ -81,6 +81,8 @@ export default function App() {
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (activeTool === 'pan' || e.button === 1) {
       setPanning({ pointer: { x: e.clientX, y: e.clientY }, origin: pan }); e.currentTarget.setPointerCapture(e.pointerId)
+    } else if ((e.target === e.currentTarget || e.target instanceof SVGSVGElement) && activeTool === 'select') {
+      addStation(worldPoint(e.clientX, e.clientY))
     } else if (activeTool === 'station' && (e.target === e.currentTarget || e.target instanceof SVGSVGElement)) {
       addStation(worldPoint(e.clientX, e.clientY))
     } else if ((e.target === e.currentTarget || e.target instanceof SVGSVGElement) && activeTool === 'select') {
