@@ -24,6 +24,7 @@ const tools: { id: Tool; label: string; shortcut: string; icon: typeof MousePoin
 
 export default function App() {
   const [activeTool, setActiveTool] = useState<Tool>('select')
+  const [drawerOpen, setDrawerOpen] = useState(true)
   const [zoom, setZoom] = useState(1)
   const [snap, setSnap] = useState(true)
   const [project, setProject] = useState<Project>(() => {
@@ -42,7 +43,7 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
-  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null); setDrawingLineId(null) } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [])
+  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null); setDrawingLineId(null) } if ((e.key === 'Backspace' || e.key === 'Delete') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); deleteSelection() } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project])
 
   const worldPoint = (clientX: number, clientY: number): Point => {
     const rect = viewportRef.current!.getBoundingClientRect()
@@ -60,10 +61,10 @@ export default function App() {
 
   const handleStationClick = (id: string) => {
     if (activeTool === 'line') {
-      if (!lineStart) { setLineStart(id); setDrawingLineId(null); setSelectedStation(id); setSelectedLine(null); return }
+      if (!lineStart) { setLineStart(id); setSelectedStation(id); setSelectedLine(drawingLineId); return }
       if (lineStart === id) { setLineStart(null); setDrawingLineId(null); return }
       if (drawingLineId) {
-        setProject(v => ({ ...v, lines: v.lines.map(l => l.id === drawingLineId && l.stations[l.stations.length - 1] !== id ? { ...l, stations: [...l.stations, id] } : l) }))
+        setProject(v => ({ ...v, lines: v.lines.map(l => l.id === drawingLineId ? { ...l, stations: [...l.stations, id] } : l) }))
         setSelectedLine(drawingLineId)
       } else {
         const duplicate = project.lines.some(l => l.stations.length > 1 && l.stations.some((stationId, i) => i < l.stations.length - 1 && ((stationId === lineStart && l.stations[i + 1] === id) || (stationId === id && l.stations[i + 1] === lineStart))))
@@ -156,11 +157,20 @@ export default function App() {
           <div className="rail-label">TOOLS</div>
           {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null); setDrawingLineId(null) }} title={`${label} (${shortcut})`}><Icon size={19} /><span>{label}</span><kbd>{shortcut}</kbd></button>)}
           <div className="rail-separator" />
-          <button className="tool-button" onClick={deleteSelection} title="Delete selected object"><Trash2 size={18} /><span>Delete</span><kbd>Del</kbd></button>
+          <button className="tool-button" onClick={deleteSelection} title="Delete selected object"><Trash2 size={18} /><span>Delete</span><kbd>⌫</kbd></button>
           <div className="rail-bottom">
             <button className={`tool-button compact ${snap ? 'active-soft' : ''}`} onClick={() => setSnap(!snap)} title="Toggle snapping"><Magnet size={18} /><span>Snap to grid</span></button>
             <button className="tool-button compact" onClick={exportProject}><Download size={18} /><span>Export JSON</span></button>
           </div>
+        </aside>
+        <aside className={`line-drawer ${drawerOpen ? 'open' : 'closed'}`}>
+          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={drawerOpen ? 'Collapse line drawer' : 'Expand line drawer'}><ChevronDown size={15} /></button>
+          {drawerOpen && <div className="drawer-content">
+            <div className="drawer-title">RAILWAY LINES</div>
+            <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({ ...v, lines: [...v.lines, item] })); setSelectedLine(item.id); setSelectedStation(null); setDrawingLineId(item.id); setLineStart(null); setActiveTool('line') }}><Plus size={14}/> New line</button>
+            <div className="drawer-line-list">{project.lines.map(item => <div key={item.id} className={`drawer-line ${selectedLine === item.id ? 'chosen' : ''}`}><button className="drawer-line-select" onClick={() => { setSelectedLine(item.id); setSelectedStation(null); setDrawingLineId(item.id); setLineStart(null); setActiveTool('line') }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span><small>{item.stations.length}</small></button><input aria-label={`${item.name} color`} type="color" value={item.color} onChange={e => updateLine(item.id,{color:e.target.value})}/></div>)}</div>
+            <p className="drawer-help">选择线路后，在画布上依次点击站点绘制。站点可属于多条线路。</p>
+          </div>}
         </aside>
         <section className="canvas-area">
           <div className="canvas-toolbar">
