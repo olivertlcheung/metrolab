@@ -33,6 +33,7 @@ export default function App() {
   const [selectedStation, setSelectedStation] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [lineStart, setLineStart] = useState<string | null>(null)
+  const [drawingLineId, setDrawingLineId] = useState<string | null>(null)
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 })
   const [dragging, setDragging] = useState<{ id: string; pointer: Point } | null>(null)
   const [panning, setPanning] = useState<{ pointer: Point; origin: Point } | null>(null)
@@ -41,6 +42,7 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
+  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null); setDrawingLineId(null) } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [])
 
   const worldPoint = (clientX: number, clientY: number): Point => {
     const rect = viewportRef.current!.getBoundingClientRect()
@@ -58,15 +60,19 @@ export default function App() {
 
   const handleStationClick = (id: string) => {
     if (activeTool === 'line') {
-      if (!lineStart) { setLineStart(id); setSelectedStation(id); setSelectedLine(null); return }
-      if (lineStart === id) { setLineStart(null); return }
-      const alreadyConnected = project.lines.some(l => l.stations.length === 2 && l.stations.includes(lineStart) && l.stations.includes(id))
-      if (!alreadyConnected) {
+      if (!lineStart) { setLineStart(id); setDrawingLineId(null); setSelectedStation(id); setSelectedLine(null); return }
+      if (lineStart === id) { setLineStart(null); setDrawingLineId(null); return }
+      if (drawingLineId) {
+        setProject(v => ({ ...v, lines: v.lines.map(l => l.id === drawingLineId && l.stations[l.stations.length - 1] !== id ? { ...l, stations: [...l.stations, id] } : l) }))
+        setSelectedLine(drawingLineId)
+      } else {
+        const duplicate = project.lines.some(l => l.stations.length > 1 && l.stations.some((stationId, i) => i < l.stations.length - 1 && ((stationId === lineStart && l.stations[i + 1] === id) || (stationId === id && l.stations[i + 1] === lineStart))))
+        if (duplicate) { setLineStart(id); return }
         const line: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [lineStart, id] }
         setProject(v => ({ ...v, lines: [...v.lines, line] }))
-        setSelectedLine(line.id)
+        setDrawingLineId(line.id); setSelectedLine(line.id)
       }
-      setLineStart(null); return
+      setLineStart(id); return
     }
     setSelectedStation(id); setSelectedLine(null)
   }
@@ -114,7 +120,7 @@ export default function App() {
       try {
         const data = JSON.parse(String(reader.result)) as Project
         if (!Array.isArray(data.stations) || !Array.isArray(data.lines)) throw new Error('Invalid project')
-        setProject(data); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1)
+        setProject(data); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setDrawingLineId(null); setPan({ x: 0, y: 0 }); setZoom(1)
       } catch { alert('无法读取此项目文件。请确认它是 MetroLab JSON 文件。') }
     }
     reader.readAsText(file)
@@ -142,13 +148,13 @@ export default function App() {
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => importProject(e.target.files?.[0])} />
           <span className="top-divider" />
           <button className="text-button" onClick={fitCanvas}>Fit view</button>
-          <button className="publish-button" onClick={() => { if (confirm('创建新项目？当前项目已自动保存在本机。')) { setProject(defaultProject); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1) } }}><Plus size={15} /> New project</button>
+          <button className="publish-button" onClick={() => { if (confirm('创建新项目？当前项目已自动保存在本机。')) { setProject(defaultProject); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setDrawingLineId(null); setPan({ x: 0, y: 0 }); setZoom(1) } }}><Plus size={15} /> New project</button>
         </div>
       </header>
       <section className="workspace">
         <aside className="tool-rail">
           <div className="rail-label">TOOLS</div>
-          {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${label} (${shortcut})`}><Icon size={19} /><span>{label}</span><kbd>{shortcut}</kbd></button>)}
+          {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null); setDrawingLineId(null) }} title={`${label} (${shortcut})`}><Icon size={19} /><span>{label}</span><kbd>{shortcut}</kbd></button>)}
           <div className="rail-separator" />
           <button className="tool-button" onClick={deleteSelection} title="Delete selected object"><Trash2 size={18} /><span>Delete</span><kbd>Del</kbd></button>
           <div className="rail-bottom">
@@ -165,15 +171,21 @@ export default function App() {
             </div>
           </div>
           <div ref={viewportRef} className={`canvas-viewport tool-${activeTool}`} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
-            <div className="canvas-hint"><span className="hint-pulse" /> CANVAS · {activeTool === 'station' ? 'CLICK TO ADD STATIONS' : activeTool === 'line' ? 'SELECT TWO STATIONS TO CONNECT' : 'INFINITE WORKSPACE'}</div>
+            <div className="canvas-hint"><span className="hint-pulse" /> CANVAS · {activeTool === 'station' ? 'CLICK TO ADD STATIONS' : activeTool === 'line' ? 'CLICK STATIONS IN ORDER · ESC TO FINISH' : 'INFINITE WORKSPACE'}</div>
             <svg className="network-svg" width="100%" height="100%">
               <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
                 {project.lines.map(l => {
-                  const a = getStation(l.stations[0]), b = getStation(l.stations[1])
-                  if (!a || !b) return null
+                  const points = l.stations.map(getStation).filter((p): p is Station => Boolean(p))
+                  if (points.length < 2) return null
+                  const path = points.slice(1).reduce((d, b, i) => {
+                    const a = points[i], dx = b.x - a.x, dy = b.y - a.y
+                    const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
+                    const elbow = { x: a.x + Math.sign(dx) * diagonal, y: a.y + Math.sign(dy) * diagonal }
+                    return d + ` L ${elbow.x} ${elbow.y} L ${b.x} ${b.y}`
+                  }, `M ${points[0].x} ${points[0].y}`)
                   return <g key={l.id} onClick={e => { e.stopPropagation(); if (activeTool !== 'line') { setSelectedLine(l.id); setSelectedStation(null) } }} className="line-object">
-                    <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth="18" />
-                    <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={l.color} strokeWidth={selectedLine === l.id ? 8 : 6} strokeLinecap="round" />
+                    <path d={path} fill="none" stroke="transparent" strokeWidth="18" strokeLinejoin="round" />
+                    <path d={path} fill="none" stroke={l.color} strokeWidth={selectedLine === l.id ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" />
                   </g>
                 })}
                 {project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId) } }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }}>
@@ -183,7 +195,7 @@ export default function App() {
               </g>
             </svg>
             {project.stations.length === 0 && <div className="empty-state"><div className="empty-icon"><Map size={27} strokeWidth={1.3} /></div><div className="empty-title">Your network starts here.</div><p>选择左侧「Add station」，然后在画布上点击创建车站。</p><div className="empty-actions"><button onClick={() => setActiveTool('station')}><CircleDot size={15} /> Add first station</button><button className="secondary" onClick={() => setActiveTool('line')}><GitBranch size={15} /> Draw a line</button></div></div>}
-            {lineStart && <div className="canvas-toast">已选择起点。再点击一个车站以连接线路。</div>}
+            {lineStart && <div className="canvas-toast">连续点击车站以延长线路；按 Esc 结束绘制。</div>}
             <div className="canvas-coordinates">X: {Math.round(cursor.x)} &nbsp; Y: {Math.round(cursor.y)}</div>
           </div>
           <footer className="statusbar"><div><span className="status-indicator" /> READY <span className="status-divider">·</span> AUTO-SAVED LOCALLY</div><div className="status-right"><span>OCTILINEAR READY</span><span className="status-divider">·</span><span>SNAP {snap ? 'ON' : 'OFF'}</span><span className="status-divider">·</span><span>{Math.round(zoom * 100)}% VECTOR</span></div></footer>
@@ -209,7 +221,7 @@ export default function App() {
             <div className="inspector-rule" /><div className="section-heading"><span>DOCUMENT</span><Activity size={14} className="muted-icon" /></div>
             <div className="property-row"><span>Name</span><strong>{project.name}</strong></div><div className="property-row"><span>Geometry</span><strong>Octilinear-ready</strong></div><div className="property-row"><span>Canvas</span><strong>Infinite</strong></div>
             <div className="inspector-rule" /><div className="section-heading"><span>NETWORK</span><span className="muted-tag">{project.stations.length ? 'ACTIVE' : 'EMPTY'}</span></div>
-            <div className="network-stats"><div><strong>{project.stations.length}</strong><span>Stations</span></div><div><strong>{project.lines.length}</strong><span>Lines</span></div><div><strong>{project.lines.length}</strong><span>Segments</span></div></div>
+            <div className="network-stats"><div><strong>{project.stations.length}</strong><span>Stations</span></div><div><strong>{project.lines.length}</strong><span>Lines</span></div><div><strong>{project.lines.reduce((n, l) => n + Math.max(0, l.stations.length - 1), 0)}</strong><span>Segments</span></div></div>
             <button className="add-line-button" onClick={() => { setActiveTool('line'); setLineStart(null) }}><Plus size={14} /> Create railway line</button>
           </div>
           <div className="inspector-footer"><Layers3 size={14} /><span>DOCUMENT STRUCTURE</span><ChevronDown size={14} /></div>
