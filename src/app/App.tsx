@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   MousePointer2, Hand, GitBranch, CircleDot, Undo2, Redo2, ZoomIn, ZoomOut,
-  Maximize2, Magnet, Layers3, Settings2, FolderOpen, Save, ChevronDown, Plus,
-  Minus, Activity, Route, Map, SlidersHorizontal, Trash2, Download, Upload
+  Maximize2, Magnet, Layers3, FolderOpen, Save, ChevronDown, Plus,
+  Minus, Activity, Route, Map, SlidersHorizontal, Trash2, Download
 } from 'lucide-react'
 
 type Tool = 'select' | 'pan' | 'station' | 'line'
