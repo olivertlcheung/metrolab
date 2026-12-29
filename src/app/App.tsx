@@ -42,7 +42,7 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
-  useEffect(() => { if (!activeLineId && project.lines.length) setActiveLineId(project.lines[0].id) }, [project.lines, activeLineId])
+  useEffect(() => { if (!project.lines.some(l => l.id === activeLineId)) setActiveLineId(project.lines[0]?.id ?? null) }, [project.lines, activeLineId])
   useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null) } if ((e.key === 'Backspace' || e.key === 'Delete') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); deleteSelection() } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project])
 
   const worldPoint = (clientX: number, clientY: number): Point => {
@@ -101,8 +101,8 @@ export default function App() {
     setProject(v => ({ ...v, lines: v.lines.map(l => l.id === id ? { ...l, ...patch } : l) }))
   const deleteSelection = () => {
     if (selectedStation) {
-      setProject(v => ({ ...v, stations: v.stations.filter(s => s.id !== selectedStation), lines: v.lines.filter(l => !l.stations.includes(selectedStation)) }))
-      setSelectedStation(null)
+      setProject(v => ({ ...v, stations: v.stations.filter(s => s.id !== selectedStation), lines: v.lines.map(l => ({ ...l, stations: l.stations.filter(id => id !== selectedStation) })) }))
+      setSelectedStation(null); setSelectedLine(null)
     } else if (selectedLine) {
       setProject(v => ({ ...v, lines: v.lines.filter(l => l.id !== selectedLine) })); setSelectedLine(null)
     }
