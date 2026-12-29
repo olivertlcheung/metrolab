@@ -166,12 +166,20 @@ export default function App() {
           </div>
         </aside>
         <aside className={`line-drawer ${drawerOpen ? 'open' : 'closed'}`}>
-          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={drawerOpen ? 'Collapse line drawer' : 'Expand line drawer'}><ChevronDown size={15} /></button>
+          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title="Toggle railway lines">{drawerOpen ? '收起' : '线路'} <ChevronDown size={13}/></button>
           {drawerOpen && <div className="drawer-content">
             <div className="drawer-title">RAILWAY LINES</div>
-            <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({ ...v, lines: [...v.lines, item] })); setSelectedLine(item.id); setSelectedStation(null); setDrawingLineId(item.id); setLineStart(null); setActiveTool('line') }}><Plus size={14}/> New line</button>
-            <div className="drawer-line-list">{project.lines.map(item => <div key={item.id} className={`drawer-line ${selectedLine === item.id ? 'chosen' : ''}`}><button className="drawer-line-select" onClick={() => { setSelectedLine(item.id); setSelectedStation(null); setDrawingLineId(item.id); setLineStart(null); setActiveTool('line') }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span><small>{item.stations.length}</small></button><input aria-label={`${item.name} color`} type="color" value={item.color} onChange={e => updateLine(item.id,{color:e.target.value})}/></div>)}</div>
-            <p className="drawer-help">选择线路后，在画布上依次点击站点绘制。站点可属于多条线路。</p>
+            <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><Plus size={14}/> New line</button>
+            <div className="drawer-line-list">{project.lines.map(item => <div key={item.id} className={`drawer-line ${activeLineId === item.id ? 'chosen' : ''}`}><button className="drawer-line-select" onClick={() => { setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span><small>{item.stations.length}</small></button></div>)}</div>
+            {line && <div className="drawer-color-editor">
+              <label className="field-label">LINE COLOR · {line.name}</label>
+              <div className="recommended-colors">{palette.map(c => <button key={c} className={line.color.toLowerCase() === c.toLowerCase() ? 'chosen' : ''} style={{background:c}} title={c} onClick={() => updateLine(line.id,{color:c})}/>)}</div>
+              <label className="field-label">Custom color · HEX / RGB</label>
+              <div className="custom-color-row"><input type="color" value={line.color} onChange={e => updateLine(line.id,{color:e.target.value})}/><input value={line.color} aria-label="Hex color" onChange={e => /^#[0-9a-fA-F]{6}$/.test(e.target.value) && updateLine(line.id,{color:e.target.value})}/></div>
+              <label className="field-label">Pantone reference (optional)</label>
+              <input className="property-input" placeholder="e.g. PANTONE 186 C" value={pantoneCode} onChange={e => setPantoneCode(e.target.value)}/>
+              <p className="drawer-help">线路与颜色一一对应。可用色块取色器或输入 HEX / RGB。Pantone 编号目前作为备注，不自动换算官方色值。</p>
+            </div>}
           </div>}
         </aside>
         <section className="canvas-area">
@@ -183,7 +191,7 @@ export default function App() {
             </div>
           </div>
           <div ref={viewportRef} className={`canvas-viewport tool-${activeTool}`} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
-            <div className="canvas-hint"><span className="hint-pulse" /> CANVAS · {activeTool === 'station' ? 'CLICK TO ADD STATIONS' : activeTool === 'line' ? 'CLICK STATIONS IN ORDER · ESC TO FINISH' : 'INFINITE WORKSPACE'}</div>
+            <div className="canvas-hint"><span className="hint-pulse" /> CANVAS · {activeTool === 'select' ? 'CLICK EMPTY CANVAS TO CREATE & CONNECT A STATION' : 'INFINITE WORKSPACE'}</div>
             <svg className="network-svg" width="100%" height="100%">
               <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
                 {project.lines.map(l => {
@@ -208,7 +216,7 @@ export default function App() {
                 </g>)}
               </g>
             </svg>
-            {project.stations.length === 0 && <div className="empty-state"><div className="empty-icon"><Map size={27} strokeWidth={1.3} /></div><div className="empty-title">Your network starts here.</div><p>选择左侧「Add station」，然后在画布上点击创建车站。</p><div className="empty-actions"><button onClick={() => setActiveTool('station')}><CircleDot size={15} /> Add first station</button><button className="secondary" onClick={() => setActiveTool('line')}><GitBranch size={15} /> Draw a line</button></div></div>}
+            {project.stations.length === 0 && <div className="empty-state"><div className="empty-icon"><Map size={27} strokeWidth={1.3} /></div><div className="empty-title">Your network starts here.</div><p>点击空白画布即可创建站点，并自动连接到当前线路。</p><div className="empty-actions"><button onClick={() => addStation({x: viewportRef.current ? viewportRef.current.clientWidth / 2 : 400, y: viewportRef.current ? viewportRef.current.clientHeight / 2 : 300})}><CircleDot size={15} /> Add first station</button></div></div>}
             {lineStart && <div className="canvas-toast">连续点击车站以延长线路；按 Esc 结束绘制。</div>}
             <div className="canvas-coordinates">X: {Math.round(cursor.x)} &nbsp; Y: {Math.round(cursor.y)}</div>
           </div>
@@ -241,7 +249,7 @@ export default function App() {
             <div className="property-row"><span>Name</span><strong>{project.name}</strong></div><div className="property-row"><span>Geometry</span><strong>Octilinear-ready</strong></div><div className="property-row"><span>Canvas</span><strong>Infinite</strong></div>
             <div className="inspector-rule" /><div className="section-heading"><span>NETWORK</span><span className="muted-tag">{project.stations.length ? 'ACTIVE' : 'EMPTY'}</span></div>
             <div className="network-stats"><div><strong>{project.stations.length}</strong><span>Stations</span></div><div><strong>{project.lines.length}</strong><span>Lines</span></div><div><strong>{project.lines.reduce((n, l) => n + Math.max(0, l.stations.length - 1), 0)}</strong><span>Segments</span></div></div>
-            <button className="add-line-button" onClick={() => { setActiveTool('line'); setLineStart(null) }}><Plus size={14} /> Create railway line</button>
+            <button className="add-line-button" onClick={() => { const item: RailwayLine = {id:crypto.randomUUID(),name:`Line ${project.lines.length+1}`,color:palette[project.lines.length%palette.length],stations:[]}; setProject(v=>({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setActiveLineId(item.id); setSelectedStation(null); setDrawerOpen(true) }}><Plus size={14} /> Create railway line</button>
           </div>
           <div className="inspector-footer"><Layers3 size={14} /><span>DOCUMENT STRUCTURE</span><ChevronDown size={14} /></div>
         </aside>
