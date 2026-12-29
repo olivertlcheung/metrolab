@@ -64,7 +64,7 @@ export default function App() {
       if (!lineStart) { setLineStart(id); setSelectedStation(id); setSelectedLine(drawingLineId); return }
       if (lineStart === id) { setLineStart(null); setDrawingLineId(null); return }
       if (drawingLineId) {
-        setProject(v => ({ ...v, lines: v.lines.map(l => l.id === drawingLineId ? { ...l, stations: [...l.stations, id] } : l) }))
+        setProject(v => ({ ...v, lines: v.lines.map(l => l.id === drawingLineId ? { ...l, stations: l.stations.length ? [...l.stations, id] : [lineStart, id] } : l) }))
         setSelectedLine(drawingLineId)
       } else {
         const duplicate = project.lines.some(l => l.stations.length > 1 && l.stations.some((stationId, i) => i < l.stations.length - 1 && ((stationId === lineStart && l.stations[i + 1] === id) || (stationId === id && l.stations[i + 1] === lineStart))))
