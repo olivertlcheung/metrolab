@@ -7,7 +7,7 @@ import {
 
 type Tool = 'select' | 'pan' | 'station' | 'line'
 type Station = { id: string; x: number; y: number; name: string }
-type RailwayLine = { id: string; name: string; color: string; stations: string[] }
+type RailwayLine = { id: string; name: string; color: string; stations: string[]; infrastructure?: 'underground' | 'ground' | 'elevated' }
 type Project = { name: string; stations: Station[]; lines: RailwayLine[] }
 type Point = { x: number; y: number }
 
@@ -184,7 +184,9 @@ export default function App() {
                     return d + ` L ${elbow.x} ${elbow.y} L ${b.x} ${b.y}`
                   }, `M ${points[0].x} ${points[0].y}`)
                   return <g key={l.id} onClick={e => { e.stopPropagation(); if (activeTool !== 'line') { setSelectedLine(l.id); setSelectedStation(null) } }} className="line-object">
-                    <path d={path} fill="none" stroke="transparent" strokeWidth="18" strokeLinejoin="round" />
+                    <path d={path} fill="none" stroke="transparent" strokeWidth="20" strokeLinejoin="round" />
+                    {l.infrastructure === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />}
+                    {l.infrastructure === 'elevated' && <><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 -5)" opacity=".9" /><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 5)" opacity=".9" /></>}
                     <path d={path} fill="none" stroke={l.color} strokeWidth={selectedLine === l.id ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" />
                   </g>
                 })}
@@ -213,6 +215,11 @@ export default function App() {
               <div className="section-heading"><span>RAILWAY LINE</span><span className="muted-tag">SELECTED</span></div>
               <label className="field-label">Line name</label><input className="property-input" value={line.name} onChange={e => updateLine(line.id, { name: e.target.value })} />
               <label className="field-label field-gap">Line color</label><div className="color-options">{palette.map(c => <button key={c} className={line.color === c ? 'chosen' : ''} style={{ background: c }} onClick={() => updateLine(line.id, { color: c })} aria-label={c} />)}</div>
+              <label className="field-label field-gap">Infrastructure</label><div className="infrastructure-options">
+                <button className={(line.infrastructure || 'underground') === 'underground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'underground' })}>Underground</button>
+                <button className={line.infrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'ground' })}>Ground</button>
+                <button className={line.infrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'elevated' })}>Elevated</button>
+              </div>
               <div className="property-row"><span>Connected stations</span><strong>{line.stations.length}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> Delete line</button>
             </> : <>
               <div className="section-heading"><span>SELECTION</span><span className="muted-tag">0 ITEMS</span></div>
