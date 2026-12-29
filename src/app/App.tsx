@@ -18,7 +18,6 @@ export default function App() {
   const [activeTool, setActiveTool] = useState<Tool>('select')
   const [zoom, setZoom] = useState(100)
   const [snap, setSnap] = useState(true)
-  const [selected, setSelected] = useState('canvas')
 
   return (
     <main className="studio">
@@ -56,7 +55,7 @@ export default function App() {
           </div>
         </aside>
 
-        <section className="canvas-area" onClick={() => setSelected('canvas')}>
+        <section className="canvas-area">
           <div className="canvas-toolbar">
             <div className="breadcrumb"><span>WORKSPACE</span><span className="crumb-slash">/</span><strong>Untitled Network</strong></div>
             <div className="canvas-tools">
