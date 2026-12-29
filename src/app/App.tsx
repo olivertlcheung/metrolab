@@ -39,6 +39,7 @@ export default function App() {
   const [panning, setPanning] = useState<{ pointer: Point; origin: Point } | null>(null)
   const [cursor, setCursor] = useState<Point>({ x: 0, y: 0 })
   const viewportRef = useRef<HTMLDivElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
@@ -107,6 +108,31 @@ export default function App() {
       setProject(v => ({ ...v, lines: v.lines.filter(l => l.id !== selectedLine) })); setSelectedLine(null)
     }
   }
+  const exportSvg = () => {
+    const source = svgRef.current
+    if (!source) return
+    const bounds = source.getBoundingClientRect()
+    const width = Math.max(1, Math.round(bounds.width))
+    const height = Math.max(1, Math.round(bounds.height))
+    const clone = source.cloneNode(true) as SVGSVGElement
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    clone.setAttribute('width', String(width))
+    clone.setAttribute('height', String(height))
+    clone.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
+    const background = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    background.setAttribute('width', '100%')
+    background.setAttribute('height', '100%')
+    background.setAttribute('fill', '#ffffff')
+    clone.insertBefore(background, clone.firstChild)
+    const sourceText = new XMLSerializer().serializeToString(clone)
+    const blob = new Blob([sourceText], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'metrolab-network.svg'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
   const exportProject = () => {
     const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob); const a = document.createElement('a')
@@ -146,6 +172,7 @@ export default function App() {
           <button className="icon-button" title="Export project JSON" onClick={exportProject}><Save size={16} /></button>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => importProject(e.target.files?.[0])} />
           <span className="top-divider" />
+          <button className="text-button" onClick={exportSvg}>Export SVG</button>
           <button className="text-button" onClick={fitCanvas}>Fit view</button>
           <button className="publish-button" onClick={() => { if (confirm('创建新项目？当前项目已自动保存在本机。')) { setProject(defaultProject); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1) } }}><Plus size={15} /> New project</button>
         </div>
@@ -189,7 +216,7 @@ export default function App() {
           </div>
           <div ref={viewportRef} className={`canvas-viewport tool-${activeTool}`} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
             <div className="canvas-hint"><span className="hint-pulse" /> CANVAS · {activeTool === 'select' ? 'CLICK EMPTY CANVAS TO CREATE & CONNECT A STATION' : 'INFINITE WORKSPACE'}</div>
-            <svg className="network-svg" width="100%" height="100%">
+            <svg ref={svgRef} className="network-svg" width="100%" height="100%">
               <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
                 {project.lines.map(l => {
                   const points = l.stations.map(getStation).filter((p): p is Station => Boolean(p))
