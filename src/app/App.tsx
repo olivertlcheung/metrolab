@@ -74,9 +74,9 @@ export default function App() {
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (activeTool === 'pan' || e.button === 1) {
       setPanning({ pointer: { x: e.clientX, y: e.clientY }, origin: pan }); e.currentTarget.setPointerCapture(e.pointerId)
-    } else if (activeTool === 'station' && e.target === e.currentTarget) {
+    } else if (activeTool === 'station' && (e.target === e.currentTarget || e.target instanceof SVGSVGElement)) {
       addStation(worldPoint(e.clientX, e.clientY))
-    } else if (e.target === e.currentTarget && activeTool === 'select') {
+    } else if ((e.target === e.currentTarget || e.target instanceof SVGSVGElement) && activeTool === 'select') {
       setSelectedStation(null); setSelectedLine(null)
     }
   }
