@@ -58,3 +58,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .custom-color-row input[type=color]{width:40px;height:34px;padding:2px;border:1px solid #3a424a;border-radius:5px;background:#191e24;cursor:pointer}
 .custom-color-row input:not([type=color]){height:34px;min-width:0;flex:1;border:1px solid #343c44;border-radius:5px;background:#191e24;color:#e4e8ec;padding:0 9px;font:11px 'DM Mono',monospace}
 .drawer-line.chosen{border-color:#46552d}
+
+.rgb-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:7px 0 14px}
+.rgb-controls label{display:grid;gap:4px;color:#89939e;font:9px 'DM Mono',monospace}
+.rgb-controls input{width:100%;height:29px;min-width:0;border:1px solid #343c44;border-radius:4px;background:#191e24;color:#e4e8ec;padding:0 5px;font:10px 'DM Mono',monospace}
