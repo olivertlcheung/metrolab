@@ -606,9 +606,9 @@ export default function App() {
           </div>
         </aside>
         <aside className={`line-drawer ${drawerOpen ? 'open' : 'closed'}`}>
-          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={t('toggleLines')}>{drawerOpen ? <>{t('collapse')} <ChevronDown size={13}/></> : <ChevronRight size={15}/>}</button>
+          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={t('toggleLines')}>{drawerOpen ? <>{t('collapse')} <ChevronDown size={13}/></> : <>{t('lines')} <ChevronRight size={15}/></>}</button>
           {drawerOpen && <div className="drawer-content">
-            <div className="drawer-title">{t('railwayLines')}</div>
+            <div className="drawer-title">{t('lines')}</div>
             <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><Plus size={14}/> {t('newLine')}</button>
             <div className="drawer-line-list">{project.lines.map(item => <div key={item.id} className={`drawer-line ${activeLineId === item.id ? 'chosen' : ''}`}><button className="drawer-line-select" onClick={() => { setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span><small>{item.stations.length}</small></button></div>)}</div>
             {line && <div className="drawer-color-editor">
