@@ -412,6 +412,7 @@ export default function App() {
                   const isMultiSelected = multiSegments.some(item => item.lineId === l.id && item.index === index)
                   return <g key={l.id + key} className={isMultiSelected ? 'line-object multi-selected' : 'line-object'}>
                     <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setMultiStations([]); setMultiSegments([]); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
+                    {isMultiSelected && <path d={path} fill="none" stroke="#d8f36a" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" opacity=".48" pointerEvents="none" />}
                     {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
                     {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
@@ -420,7 +421,7 @@ export default function App() {
                 {visibleLayers.stations && project.stations.map(s => {
                   const isInterchange = project.lines.filter(route => route.stations.includes(s.id)).length > 1
                   const isEmphasized = selectedStation === s.id || lineStart === s.id || multiStations.includes(s.id)
-                  return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
+                  return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''} ${multiStations.includes(s.id) ? 'multi-selected-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
                     {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill="#f4f5f0" stroke="#0b0e11" strokeWidth="3.5" />}
                     {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" />}
                     {visibleLayers.labels && <text x={s.x} y={s.y - (isInterchange ? 19 : 16)} textAnchor="middle" fill="#dfe4e7" fontSize="12" fontFamily="DM Sans, sans-serif" pointerEvents="none">{s.name}</text>}
