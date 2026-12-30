@@ -335,7 +335,7 @@ export default function App() {
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={chosen ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
                 }))}
-                {visibleLayers.stations && project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); setSelectedStation(s.id); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties'); setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId) } }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }}>
+                {visibleLayers.stations && project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); handleStationClick(s.id); setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.setPointerCapture(e.pointerId) } }} onPointerUp={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }}>
                   <circle cx={s.x} cy={s.y} r={selectedStation === s.id || lineStart === s.id ? 9 : 6.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="3" />
                   {visibleLayers.labels && <text x={s.x} y={s.y - 16} textAnchor="middle" fill="#dfe4e7" fontSize="12" fontFamily="DM Sans, sans-serif" pointerEvents="none">{s.name}</text>}
                 </g>)}
