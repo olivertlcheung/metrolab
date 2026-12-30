@@ -220,17 +220,19 @@ export default function App() {
   }
 
   const segmentKey = (from: string, to: string, index?: number) => index === undefined ? `${from}::${to}` : `${from}::${to}::${index}`
-  // Choose the complete route as a small dynamic-programming problem. Each segment has
-  // up to three octilinear candidates; transitions are scored by how smoothly the
-  // previous segment's arrival direction continues into the next segment's departure.
-  // This avoids a greedy local choice that can make a later junction unnecessarily sharp.
+  // Build each segment's octilinear candidates, then optimize independent drawing runs.
+  // A new drawing-session marker or a disconnected route break is a hard boundary:
+  // no direction history or DP backtracking is allowed to cross it.
   const routeGeometries = (route: RailwayLine): Point[][] => {
-    const candidates = route.stations.slice(0, -1).map((fromId, index) => {
-      const from = getStation(fromId), to = getStation(route.stations[index + 1])
-      if (!from || !to) return [] as Point[][]
+    const count = Math.max(0, route.stations.length - 1)
+    const candidates: Point[][][] = route.stations.slice(0, -1).map((fromId, index) => {
+      const toId = route.stations[index + 1]
+      const from = getStation(fromId), to = getStation(toId)
+      if (!from || !to) return []
+      const key = segmentKey(fromId, toId, index)
+      if (route.segmentRouteBreaks?.[key]) return [[from, to]]
       const dx = to.x - from.x, dy = to.y - from.y
       const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
-      const style = route.segmentStyles?.[segmentKey(fromId, route.stations[index + 1], index)] ?? 'diagonal'
       const diagonalCandidates: Point[][] = [
         [from, { x: from.x + Math.sign(dx) * diagonal, y: from.y + Math.sign(dy) * diagonal }, to],
         [from, { x: to.x - Math.sign(dx) * diagonal, y: from.y }, to],
@@ -240,60 +242,68 @@ export default function App() {
         [from, { x: to.x, y: from.y }, to],
         [from, { x: from.x, y: to.y }, to],
       ]
-      const raw: Point[][] = style === 'smart'
-        ? [...diagonalCandidates, ...orthogonalCandidates]
-        : style === 'orthogonal' ? [...orthogonalCandidates] : [...diagonalCandidates]
-      if (route.segmentReversed?.[segmentKey(fromId, route.stations[index + 1], index)]) raw.reverse()
+      const style = route.segmentStyles?.[key] ?? 'diagonal'
+      const raw = style === 'smart' ? [...diagonalCandidates, ...orthogonalCandidates] : style === 'orthogonal' ? orthogonalCandidates : diagonalCandidates
+      if (route.segmentReversed?.[key]) raw.reverse()
       const unique: Point[][] = []
       for (const points of raw) {
         const compact = points.filter((point, i) => i === 0 || Math.hypot(point.x - points[i - 1].x, point.y - points[i - 1].y) > 0.001)
-        if (compact.length < 2) continue
-        if (!unique.some(existing => existing.length === compact.length && existing.every((point, i) => Math.hypot(point.x - compact[i].x, point.y - compact[i].y) < 0.001))) unique.push(compact)
+        if (compact.length >= 2 && !unique.some(existing => existing.length === compact.length && existing.every((point, i) => Math.hypot(point.x - compact[i].x, point.y - compact[i].y) < 0.001))) unique.push(compact)
       }
       return unique.length ? unique : [[from, to]]
     })
-    if (!candidates.length) return []
+    const result: Point[][] = Array.from({ length: count }, (_, i) => candidates[i][0] || [])
     const direction = (points: Point[], atStart: boolean) => {
       const a = atStart ? points[0] : points[points.length - 2]
       const b = atStart ? points[1] : points[points.length - 1]
-      const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1
-      return atStart ? { x: dx / length, y: dy / length } : { x: dx / length, y: dy / length }
+      const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      return { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
     }
     const turnCost = (arrive: Point[], depart: Point[]) => {
       const incoming = direction(arrive, false), outgoing = direction(depart, true)
-      // 0 is perfectly straight; 2 is a full reversal. Penalize reversals more strongly.
       const alignment = incoming.x * outgoing.x + incoming.y * outgoing.y
       return (1 - alignment) + (alignment < -0.25 ? 1.5 : 0)
     }
-    let costs = candidates[0].map((_, i) => i * 0.0001)
-    const parents: number[][] = []
-    for (let segment = 1; segment < candidates.length; segment++) {
-      const nextCosts: number[] = []
-      const previousParents: number[] = []
-      const currentFrom = route.stations[segment], currentTo = route.stations[segment + 1]
-      const startsNewSession = !!route.segmentRouteStarts?.[segmentKey(currentFrom, currentTo, segment)] || !!route.segmentRouteBreaks?.[segmentKey(route.stations[segment - 1], route.stations[segment], segment - 1)]
-      candidates[segment].forEach((candidate, candidateIndex) => {
-        let bestCost = Number.POSITIVE_INFINITY, bestParent = 0
-        if (startsNewSession) {
-          bestCost = candidateIndex * 0.0001
-        } else {
-          candidates[segment - 1].forEach((previous, previousIndex) => {
-            const cost = costs[previousIndex] + turnCost(previous, candidate) + candidateIndex * 0.0001
-            if (cost < bestCost) { bestCost = cost; bestParent = previousIndex }
+    let run: number[] = []
+    const solveRun = () => {
+      if (!run.length) return
+      const costs: number[][] = [candidates[run[0]].map((_, i) => i * 0.000001)]
+      const parents: number[][] = []
+      for (let local = 1; local < run.length; local++) {
+        const prevIndex = run[local - 1], currentIndex = run[local]
+        const nextCosts: number[] = [], previousParents: number[] = []
+        candidates[currentIndex].forEach((candidate, candidateIndex) => {
+          let best = Number.POSITIVE_INFINITY, parent = 0
+          candidates[prevIndex].forEach((previous, previousIndex) => {
+            const score = costs[local - 1][previousIndex] + turnCost(previous, candidate) + candidateIndex * 0.000001
+            if (score < best) { best = score; parent = previousIndex }
           })
-        }
-        nextCosts.push(bestCost); previousParents.push(bestParent)
-      })
-      costs = nextCosts; parents.push(previousParents)
+          nextCosts.push(best); previousParents.push(parent)
+        })
+        costs.push(nextCosts); parents.push(previousParents)
+      }
+      let choice = costs[costs.length - 1].indexOf(Math.min(...costs[costs.length - 1]))
+      const selected = Array(run.length).fill(0)
+      selected[run.length - 1] = choice
+      for (let local = run.length - 1; local > 0; local--) {
+        choice = parents[local - 1][choice]
+        selected[local - 1] = choice
+      }
+      run.forEach((segmentIndex, local) => { result[segmentIndex] = candidates[segmentIndex][selected[local]] })
+      run = []
     }
-    let choice = costs.indexOf(Math.min(...costs))
-    const selected = new Array<number>(candidates.length)
-    selected[selected.length - 1] = choice
-    for (let segment = candidates.length - 1; segment > 0; segment--) {
-      choice = parents[segment - 1][choice]
-      selected[segment - 1] = choice
+    for (let index = 0; index < count; index++) {
+      const fromId = route.stations[index], toId = route.stations[index + 1]
+      const key = segmentKey(fromId, toId, index)
+      const isBreak = !!route.segmentRouteBreaks?.[key]
+      const startsNewRun = !!route.segmentRouteStarts?.[key]
+      if (isBreak) { solveRun(); result[index] = candidates[index][0] || []; continue }
+      if (startsNewRun) solveRun()
+      if (!candidates[index].length) { solveRun(); continue }
+      run.push(index)
     }
-    return candidates.map((segment, index) => segment[selected[index]])
+    solveRun()
+    return result
   }
   const handleStationClick = (id: string) => {
     if (!continuousDrawing) { setLineStart(null); setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties'); return }
