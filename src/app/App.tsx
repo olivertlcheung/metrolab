@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   MousePointer2, Hand, Undo2, Redo2, ZoomIn, ZoomOut,
-  Maximize2, Minimize2, PanelLeft, Magnet, Layers3, FolderOpen, Save, ChevronDown, Plus,
+  Maximize2, Minimize2, PanelLeft, Magnet, Layers3, FolderOpen, Save, ChevronDown, ChevronRight, Plus,
   Minus, Activity, Route, SlidersHorizontal, Trash2, Download, Settings2
 } from 'lucide-react'
 
