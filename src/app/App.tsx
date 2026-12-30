@@ -416,6 +416,7 @@ export default function App() {
                   const fromId = l.stations[index]
                   const a = getStation(fromId), b = getStation(toId)
                   if (!a || !b) return null
+                  const dx = b.x - a.x, dy = b.y - a.y
                   const basePoints = routeGeometry(l,index)
                   // Coincident segments on different lines are distributed as full-width parallel lanes.
                   // Sort by line order for stable placement and use a canonical direction so reversed routes offset consistently.
