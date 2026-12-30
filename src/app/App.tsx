@@ -9,7 +9,7 @@ type Tool = 'select' | 'pan'
 type Station = { id: string; x: number; y: number; name: string }
 type Infrastructure = 'underground' | 'ground' | 'elevated'
 type SegmentStyle = 'smart' | 'diagonal' | 'orthogonal'
-type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; segmentStyles?: Record<string, SegmentStyle>; segmentReversed?: Record<string, boolean>; infrastructure?: Infrastructure }
+type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; segmentStyles?: Record<string, SegmentStyle>; segmentReversed?: Record<string, boolean>; segmentRouteBreaks?: Record<string, boolean>; infrastructure?: Infrastructure }
 type Project = { name: string; stations: Station[]; lines: RailwayLine[]; nextStationNumber?: number; cornerRadius?: number }
 type Point = { x: number; y: number }
 function roundedPolylinePath(points: Point[], radius: number): string {
@@ -112,6 +112,7 @@ export default function App() {
   const [visibleLayers, setVisibleLayers] = useState({ tracks: true, infrastructure: true, stations: true, labels: true })
   const [lineStart, setLineStart] = useState<string | null>(null)
   const [continuousDrawing, setContinuousDrawing] = useState(true)
+  const [newDrawingSession, setNewDrawingSession] = useState(true)
   const draggedStation = useRef(false)
   const [movingStationId, setMovingStationId] = useState<string | null>(null)
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 })
@@ -143,7 +144,6 @@ export default function App() {
   useEffect(() => { if (!project.lines.some(l => l.id === activeLineId)) setActiveLineId(project.lines[0]?.id ?? null) }, [project.lines, activeLineId])
   useEffect(() => { const onKeyDown = (e: KeyboardEvent) => {
     const editing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable
-    if (e.key === 'Escape') setLineStart(null)
     if (!editing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       if (e.shiftKey) redoProject(); else undoProject()
@@ -183,7 +183,7 @@ export default function App() {
     setProject(next)
     refreshHistory(v => v + 1)
   }
-  const appendStationSegment = (fromId: string, toId: string) => {
+  const appendStationSegment = (fromId: string, toId: string, startsNewSession = false) => {
     let targetLineId = activeLineId, lines = project.lines
     if (!targetLineId || !lines.some(item => item.id === targetLineId)) {
       const created: RailwayLine = { id: crypto.randomUUID(), name: numberedName('linePrefix', lines.length + 1), color: palette[lines.length % palette.length], stations: [] }
@@ -194,15 +194,20 @@ export default function App() {
     if (route[route.length - 1] !== fromId) route.push(fromId)
     if (route[route.length - 1] !== toId) route.push(toId)
     const segmentStyles = { ...(line.segmentStyles || {}) }
-    for (let i = Math.max(1, line.stations.length); i < route.length; i++) segmentStyles[segmentKey(route[i - 1], route[i], i - 1)] = nextSegmentStyle ?? 'diagonal'
-    lines = lines.map(item => item.id === targetLineId ? { ...item, stations: route, segmentStyles } : item)
+    const segmentRouteBreaks = { ...(line.segmentRouteBreaks || {}) }
+    for (let i = Math.max(1, line.stations.length); i < route.length; i++) {
+      const key = segmentKey(route[i - 1], route[i], i - 1)
+      segmentStyles[key] = nextSegmentStyle ?? 'diagonal'
+      if (startsNewSession && i === route.length - 1) segmentRouteBreaks[key] = true
+    }
+    lines = lines.map(item => item.id === targetLineId ? { ...item, stations: route, segmentStyles, segmentRouteBreaks } : item)
     setProject(v => ({ ...v, lines })); setSelectedLine(targetLineId); setSelectedStation(null); setSelectedSegment(null)
   }
   const addStation = (p: Point) => {
     const point = snapPoint(p), stationNumber = project.nextStationNumber || 1
     const station: Station = { id: crypto.randomUUID(), x: point.x, y: point.y, name: numberedName('stationPrefix', stationNumber) }
     setProject(v => ({ ...v, nextStationNumber: stationNumber + 1, stations: [...v.stations, station] }))
-    if (continuousDrawing && lineStart) appendStationSegment(lineStart, station.id)
+    if (continuousDrawing && lineStart) { appendStationSegment(lineStart, station.id, newDrawingSession); setNewDrawingSession(false) }
     setLineStart(continuousDrawing ? station.id : null)
     setSelectedStation(station.id); setSelectedSegment(null); setInspectorTab('properties')
   }
@@ -258,12 +263,18 @@ export default function App() {
     for (let segment = 1; segment < candidates.length; segment++) {
       const nextCosts: number[] = []
       const previousParents: number[] = []
+      const currentFrom = route.stations[segment], currentTo = route.stations[segment + 1]
+      const startsNewSession = !!route.segmentRouteBreaks?.[segmentKey(currentFrom, currentTo, segment)]
       candidates[segment].forEach((candidate, candidateIndex) => {
         let bestCost = Number.POSITIVE_INFINITY, bestParent = 0
-        candidates[segment - 1].forEach((previous, previousIndex) => {
-          const cost = costs[previousIndex] + turnCost(previous, candidate) + candidateIndex * 0.0001
-          if (cost < bestCost) { bestCost = cost; bestParent = previousIndex }
-        })
+        if (startsNewSession) {
+          bestCost = candidateIndex * 0.0001
+        } else {
+          candidates[segment - 1].forEach((previous, previousIndex) => {
+            const cost = costs[previousIndex] + turnCost(previous, candidate) + candidateIndex * 0.0001
+            if (cost < bestCost) { bestCost = cost; bestParent = previousIndex }
+          })
+        }
         nextCosts.push(bestCost); previousParents.push(bestParent)
       })
       costs = nextCosts; parents.push(previousParents)
@@ -279,8 +290,8 @@ export default function App() {
   }
   const handleStationClick = (id: string) => {
     if (!continuousDrawing) { setLineStart(null); setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties'); return }
-    if (!lineStart) { setLineStart(id); setSelectedStation(id); setSelectedSegment(null); setInspectorTab('properties'); return }
-    if (lineStart !== id) appendStationSegment(lineStart, id)
+    if (!lineStart) { setLineStart(id); setNewDrawingSession(true); setSelectedStation(id); setSelectedSegment(null); setInspectorTab('properties'); return }
+    if (lineStart !== id) { appendStationSegment(lineStart, id, newDrawingSession); setNewDrawingSession(false) }
     setLineStart(id); setSelectedStation(id); setSelectedSegment(null); setInspectorTab('properties')
   }
   const queueStationClick = (id: string) => {
@@ -527,7 +538,7 @@ export default function App() {
             {languageOptions.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
           </select>
           {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${t(label)} (${shortcut})`}><Icon size={19} /><span>{t(label)}</span><kbd>{shortcut}</kbd></button>)}
-          <button className={`tool-button continuous-drawing-toggle ${continuousDrawing ? 'active' : ''}`} onClick={() => { setContinuousDrawing(v => !v); setLineStart(null) }} title={t('continuousDrawing')} aria-pressed={continuousDrawing}><Route size={18}/><span>{t('continuousDrawing')}</span></button>
+          <button className={`tool-button continuous-drawing-toggle ${continuousDrawing ? 'active' : ''}`} onClick={() => { setContinuousDrawing(v => !v); setLineStart(null); setNewDrawingSession(!continuousDrawing) }} title={t('continuousDrawing')} aria-pressed={continuousDrawing}><Route size={18}/><span>{t('continuousDrawing')}</span></button>
           <button className={`tool-button segment-style-toggle ${nextSegmentStyle === 'smart' ? 'active' : ''}`} onClick={() => setNextSegmentStyle(v => v === 'smart' ? null : 'smart')} title={t('smartSegment')} aria-pressed={nextSegmentStyle === 'smart'}><Route size={18}/><span>{t('smartSegment')}</span></button>
           {nextSegmentStyle !== 'smart' && <button className="tool-button segment-style-toggle active" onClick={() => setNextSegmentStyle(v => v === 'diagonal' ? 'orthogonal' : 'diagonal')} title={t(nextSegmentStyle === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')} aria-pressed="true"><Route size={18}/><span>{t(nextSegmentStyle === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')}</span></button>}
           <div className="rail-separator" />
@@ -610,7 +621,6 @@ export default function App() {
             </svg>
             {marquee && <div className="selection-marquee" style={{ left: Math.min(marquee.start.x, marquee.current.x) * zoom + pan.x, top: Math.min(marquee.start.y, marquee.current.y) * zoom + pan.y, width: Math.abs(marquee.current.x - marquee.start.x) * zoom, height: Math.abs(marquee.current.y - marquee.start.y) * zoom }} />}
             {project.stations.length === 0 && <div className="empty-state"><p><span className="empty-hint-accent">{t('clickCanvas')}</span>{t('emptyHintRest')}</p></div>}
-            {lineStart && <div className="canvas-toast">{t('finishLine')}</div>}
             {isFullscreen && <>
               <div className="fullscreen-left-panel" onPointerDown={e => e.stopPropagation()}>
                 <button className="fullscreen-panel-toggle" title={t('toggleLines')} onClick={() => setFullscreenLinesOpen(v => !v)}><PanelLeft size={17}/></button>
