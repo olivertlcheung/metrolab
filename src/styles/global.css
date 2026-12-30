@@ -73,3 +73,26 @@ button{font:inherit;color:inherit;cursor:pointer}
 .project-name input:hover{color:#e5e9ed}
 .project-name input:focus{border-bottom-color:#d8f36a;color:#f0f2f4;caret-color:#d8f36a}
 .project-name input::selection{background:#52632b;color:#fff}
+
+
+/* Fullscreen canvas controls */
+.canvas-viewport:fullscreen{background-color:#0b0e11}
+.canvas-viewport:fullscreen .fullscreen-left-panel,.canvas-viewport:fullscreen .fullscreen-right-panel{position:absolute;top:16px;z-index:8;display:flex;align-items:flex-start;gap:8px}
+.canvas-viewport:fullscreen .fullscreen-left-panel{left:16px}
+.canvas-viewport:fullscreen .fullscreen-right-panel{right:16px;flex-direction:row-reverse}
+.fullscreen-panel-toggle,.fullscreen-tool-button{width:38px;height:38px;display:grid;place-items:center;border:1px solid #39414a;border-radius:7px;background:#171c22eF;color:#c5cdd5;box-shadow:0 5px 18px #0005;backdrop-filter:blur(12px)}
+.fullscreen-panel-toggle:hover,.fullscreen-tool-button:hover{background:#252d35;color:#fff;border-color:#59636e}
+.fullscreen-panel-content{width:224px;max-height:calc(100vh - 100px);overflow:auto;padding:14px;border:1px solid #343d46;border-radius:8px;background:#12171deF;box-shadow:0 12px 36px #0008;backdrop-filter:blur(16px)}
+.fullscreen-panel-title{margin:1px 0 13px;color:#aeb8c2;font:9px 'DM Mono',monospace;letter-spacing:1px}
+.fullscreen-line-item{width:100%;height:33px;margin-top:5px;padding:0 8px;display:flex;align-items:center;gap:9px;border:1px solid transparent;border-radius:5px;background:transparent;color:#c6cdd4;text-align:left;font-size:10px}
+.fullscreen-line-item.chosen{background:#20271d;border-color:#46552d;color:#d8f36a}
+.fullscreen-line-item .drawer-swatch{width:10px;height:10px}
+.fullscreen-inspector-content{width:260px}
+.fullscreen-inspector-content .inspector-tabs{padding:0;gap:15px}
+.fullscreen-tool-stack{position:absolute;left:16px;bottom:18px;z-index:9;display:flex;flex-direction:column;gap:7px}
+.fullscreen-tool-button{width:40px;height:40px}
+.fullscreen-tool-button.active{border-color:#71863c;background:#252d20;color:#d8f36a}
+.fullscreen-tool-button.fullscreen-exit{margin-top:4px;border-color:#59636e;background:#252c34;color:#f0f3f5}
+.fullscreen-tool-button.fullscreen-exit:hover{background:#39434d}
+.canvas-viewport:fullscreen .canvas-coordinates{left:70px;bottom:29px}
+@media(max-width:700px){.canvas-viewport:fullscreen .fullscreen-panel-content{width:min(220px,calc(100vw - 90px))}.canvas-viewport:fullscreen .fullscreen-inspector-content{width:min(245px,calc(100vw - 90px))}}
