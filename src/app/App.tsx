@@ -352,7 +352,7 @@ export default function App() {
   }
 
   return (
-    <main className="studio">
+    <main className="studio" style={{fontFamily}}>
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><Route size={19} strokeWidth={2.4} /></div><span>METRO<span className="brand-light">LAB</span></span><span className="version">STUDIO</span></div>
         <div className="project-name"><input aria-label="Project name" value={project.name} onChange={e => setProject(v => ({ ...v, name: e.target.value }))} onFocus={e => e.currentTarget.select()} spellCheck={false} /><span className="saved-dot" title={t("autoSavedTitle")} /></div>
@@ -437,7 +437,7 @@ export default function App() {
                     <path d={path} fill="none" stroke="transparent" strokeWidth={Math.max(22,trackWidth*3)} strokeLinejoin="round" onClick={e => { e.stopPropagation(); setMultiStations([]); setMultiSegments([]); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
                     {isMultiSelected && <path d={path} fill="none" stroke="#d8f36a" strokeWidth={trackWidth+5} strokeLinecap="round" strokeLinejoin="round" opacity=".48" pointerEvents="none" />}
                     {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth={trackWidth+6} strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
-                    {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
+                    {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth={trackWidth+6} strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={trackWidth} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
                 }))}
