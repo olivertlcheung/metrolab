@@ -68,7 +68,7 @@ export default function App() {
   const [, refreshHistory] = useState(0)
   const [selectedStation, setSelectedStation] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
-  const [selectedSegment, setSelectedSegment] = useState<{ lineId: string; from: string; to: string } | null>(null)
+  const [selectedSegment, setSelectedSegment] = useState<{ lineId: string; from: string; to: string; index?: number } | null>(null)
   const [inspectorTab, setInspectorTab] = useState<'properties' | 'layers'>('properties')
   const [visibleLayers, setVisibleLayers] = useState({ tracks: true, infrastructure: true, stations: true, labels: true })
   const [lineStart, setLineStart] = useState<string | null>(null)
@@ -155,11 +155,12 @@ export default function App() {
     setSelectedStation(station.id); setSelectedLine(targetLineId); setSelectedSegment(null); setInspectorTab('properties')
   }
 
-  const segmentKey = (from: string, to: string) => `${from}::${to}`
+  const segmentKey = (from: string, to: string, index?: number) => index === undefined ? `${from}::${to}` : `${from}::${to}::${index}`
   const handleStationClick = (id: string) => {
     const active = project.lines.find(l => l.id === activeLineId)
-    if (active && !active.stations.includes(id)) {
-      // A single click connects the active line to this existing interchange node.
+    if (active && active.stations[active.stations.length - 1] !== id) {
+      // Reusing an earlier station is intentional: it closes a loop or creates a route revisit.
+      // Consecutive duplicate IDs are blocked to avoid zero-length segments.
       updateLine(active.id, { stations: [...active.stations, id] })
     }
     setSelectedStation(null); setSelectedLine(active?.id ?? null); setSelectedSegment(null); setLineStart(null)
@@ -193,8 +194,8 @@ export default function App() {
     setProject(v => ({ ...v, stations: v.stations.map(s => s.id === id ? { ...s, ...patch } : s) }))
   const updateLine = (id: string, patch: Partial<RailwayLine>) =>
     setProject(v => ({ ...v, lines: v.lines.map(l => l.id === id ? { ...l, ...patch } : l) }))
-  const updateSegmentInfrastructure = (lineId: string, from: string, to: string, infrastructure: Infrastructure) =>
-    setProject(v => ({ ...v, lines: v.lines.map(l => l.id === lineId ? { ...l, segmentInfrastructure: { ...(l.segmentInfrastructure || {}), [segmentKey(from, to)]: infrastructure } } : l) }))
+  const updateSegmentInfrastructure = (lineId: string, from: string, to: string, infrastructure: Infrastructure, index?: number) =>
+    setProject(v => ({ ...v, lines: v.lines.map(l => l.id === lineId ? { ...l, segmentInfrastructure: { ...(l.segmentInfrastructure || {}), [segmentKey(from, to, index)]: infrastructure } } : l) }))
   const deleteSelection = () => {
     if (selectedStation) {
       setProject(v => ({ ...v, stations: v.stations.filter(s => s.id !== selectedStation), lines: v.lines.map(l => ({ ...l, stations: l.stations.filter(id => id !== selectedStation) })) }))
@@ -257,7 +258,7 @@ export default function App() {
   const station = project.stations.find(s => s.id === selectedStation)
   const line = project.lines.find(l => l.id === selectedLine)
   const segmentLine = selectedSegment ? project.lines.find(l => l.id === selectedSegment.lineId) : undefined
-  const segmentInfrastructure = selectedSegment && segmentLine ? (segmentLine.segmentInfrastructure?.[segmentKey(selectedSegment.from, selectedSegment.to)] || segmentLine.infrastructure || 'underground') : 'underground'
+  const segmentInfrastructure = selectedSegment && segmentLine ? (segmentLine.segmentInfrastructure?.[segmentKey(selectedSegment.from, selectedSegment.to, selectedSegment.index)] || segmentLine.segmentInfrastructure?.[segmentKey(selectedSegment.from, selectedSegment.to)] || segmentLine.infrastructure || 'underground') : 'underground'
   const getStation = (id: string) => project.stations.find(s => s.id === id)
   const toggleCanvasFullscreen = async () => { if (!viewportRef.current) return; try { if (document.fullscreenElement === viewportRef.current) await document.exitFullscreen(); else await viewportRef.current.requestFullscreen() } catch { /* Fullscreen may be unavailable in embedded contexts. */ } }
   const fitCanvas = () => {
@@ -334,21 +335,40 @@ export default function App() {
                   const dx = b.x - a.x, dy = b.y - a.y
                   const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
                   const elbow = { x: a.x + Math.sign(dx) * diagonal, y: a.y + Math.sign(dy) * diagonal }
-                  const path = `M ${a.x} ${a.y} L ${elbow.x} ${elbow.y} L ${b.x} ${b.y}`
-                  const key = segmentKey(fromId, toId)
-                  const infra = l.segmentInfrastructure?.[key] || l.infrastructure || 'underground'
-                  const chosen = selectedSegment?.lineId === l.id && selectedSegment.from === fromId && selectedSegment.to === toId
+                  const basePoints = [a, elbow, b]
+                  const basePath = `M ${a.x} ${a.y} L ${elbow.x} ${elbow.y} L ${b.x} ${b.y}`
+                  // Coincident segments on different lines are distributed as full-width parallel lanes.
+                  // Sort by line order for stable placement and use a canonical direction so reversed routes offset consistently.
+                  const parallelLines = project.lines.filter(other => other.id !== l.id && other.stations.some((stationId, i) => i > 0 && ((other.stations[i - 1] === fromId && stationId === toId) || (other.stations[i - 1] === toId && stationId === fromId))))
+                  const laneLines = [...parallelLines.map(other => other.id), l.id].sort((x, y) => project.lines.findIndex(item => item.id === x) - project.lines.findIndex(item => item.id === y))
+                  const laneIndex = laneLines.indexOf(l.id)
+                  const canonicalForward = fromId.localeCompare(toId) <= 0
+                  const canonicalDx = canonicalForward ? dx : -dx
+                  const canonicalDy = canonicalForward ? dy : -dy
+                  const length = Math.hypot(canonicalDx, canonicalDy) || 1
+                  const offset = (laneIndex - (laneLines.length - 1) / 2) * 6
+                  const ox = (-canonicalDy / length) * offset
+                  const oy = (canonicalDx / length) * offset
+                  const path = offset === 0 ? basePath : `M ${basePoints[0].x + ox} ${basePoints[0].y + oy} L ${basePoints[1].x + ox} ${basePoints[1].y + oy} L ${basePoints[2].x + ox} ${basePoints[2].y + oy}`
+                  const key = segmentKey(fromId, toId, index)
+                  const infra = l.segmentInfrastructure?.[key] || l.segmentInfrastructure?.[segmentKey(fromId, toId)] || l.infrastructure || 'underground'
+                  const chosen = selectedSegment?.lineId === l.id && selectedSegment.from === fromId && selectedSegment.to === toId && selectedSegment.index === index
                   return <g key={l.id + key} className="line-object">
-                    <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setSelectedSegment({ lineId: l.id, from: fromId, to: toId }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
+                    <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
                     {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
                     {visibleLayers.infrastructure && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
-                    {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={chosen ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
+                    {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
                 }))}
-                {visibleLayers.stations && project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
-                  <circle cx={s.x} cy={s.y} r={selectedStation === s.id || lineStart === s.id ? 9 : 6.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="3" />
-                  {visibleLayers.labels && <text x={s.x} y={s.y - 16} textAnchor="middle" fill="#dfe4e7" fontSize="12" fontFamily="DM Sans, sans-serif" pointerEvents="none">{s.name}</text>}
-                </g>)}
+                {visibleLayers.stations && project.stations.map(s => {
+                  const isInterchange = project.lines.filter(route => route.stations.includes(s.id)).length > 1
+                  const isEmphasized = selectedStation === s.id || lineStart === s.id
+                  return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
+                    {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill="#f4f5f0" stroke="#0b0e11" strokeWidth="3.5" />}
+                    {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" />}
+                    {visibleLayers.labels && <text x={s.x} y={s.y - (isInterchange ? 19 : 16)} textAnchor="middle" fill="#dfe4e7" fontSize="12" fontFamily="DM Sans, sans-serif" pointerEvents="none">{s.name}</text>}
+                  </g>
+                })}
               </g>
             </svg>
             {project.stations.length === 0 && <div className="empty-state"><p>{t('emptyHint')}</p></div>}
@@ -375,9 +395,9 @@ export default function App() {
               <div className="property-row"><span>{t('railwayLine')}</span><strong>{segmentLine.name}</strong></div>
               <div className="property-row"><span>{t('station')}</span><strong>{getStation(selectedSegment.from)?.name} → {getStation(selectedSegment.to)?.name}</strong></div>
               <label className="field-label field-gap">{t('infrastructure')}</label><div className="infrastructure-options">
-                <button className={segmentInfrastructure === 'underground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'underground')}>{t('underground')}</button>
-                <button className={segmentInfrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'ground')}>{t('ground')}</button>
-                <button className={segmentInfrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'elevated')}>{t('elevated')}</button>
+                <button className={segmentInfrastructure === 'underground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'underground', selectedSegment.index)}>{t('underground')}</button>
+                <button className={segmentInfrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'ground', selectedSegment.index)}>{t('ground')}</button>
+                <button className={segmentInfrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'elevated', selectedSegment.index)}>{t('elevated')}</button>
               </div>
             </> : line ? <>
               <div className="section-heading"><span>{t('railwayLine')}</span><span className="muted-tag">{t('selected')}</span></div>
