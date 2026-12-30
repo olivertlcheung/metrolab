@@ -355,8 +355,8 @@ export default function App() {
                   const chosen = selectedSegment?.lineId === l.id && selectedSegment.from === fromId && selectedSegment.to === toId && selectedSegment.index === index
                   return <g key={l.id + key} className="line-object">
                     <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
-                    {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
-                    {visibleLayers.infrastructure && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
+                    {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
+                    {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
                 }))}
