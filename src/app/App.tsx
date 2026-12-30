@@ -72,6 +72,7 @@ export default function App() {
   const [inspectorTab, setInspectorTab] = useState<'properties' | 'layers'>('properties')
   const [visibleLayers, setVisibleLayers] = useState({ tracks: true, infrastructure: true, stations: true, labels: true })
   const [lineStart, setLineStart] = useState<string | null>(null)
+  const [movingStationId, setMovingStationId] = useState<string | null>(null)
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 })
   const [dragging, setDragging] = useState<{ id: string; pointer: Point } | null>(null)
   const [panning, setPanning] = useState<{ pointer: Point; origin: Point } | null>(null)
@@ -158,18 +159,24 @@ export default function App() {
   const handleStationClick = (id: string) => {
     const active = project.lines.find(l => l.id === activeLineId)
     if (active && !active.stations.includes(id)) {
-      // Reuse the existing station ID so multiple lines share one true interchange node.
+      // A single click connects the active line to this existing interchange node.
       updateLine(active.id, { stations: [...active.stations, id] })
     }
-    setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setLineStart(null)
-    setInspectorTab('properties')
+    setSelectedStation(null); setSelectedLine(active?.id ?? null); setSelectedSegment(null); setLineStart(null)
+  }
+  const handleStationDoubleClick = (id: string) => {
+    setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setMovingStationId(id); setInspectorTab('properties')
   }
 
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (activeTool === 'pan' || e.button === 1) {
       setPanning({ pointer: { x: e.clientX, y: e.clientY }, origin: pan }); e.currentTarget.setPointerCapture(e.pointerId)
     } else if ((e.target === e.currentTarget || e.target instanceof SVGSVGElement) && activeTool === 'select') {
-      addStation(worldPoint(e.clientX, e.clientY))
+      const point = snapPoint(worldPoint(e.clientX, e.clientY))
+      if (movingStationId) {
+        updateStation(movingStationId, { x: point.x, y: point.y })
+        setMovingStationId(null)
+      } else addStation(point)
     }
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -338,7 +345,7 @@ export default function App() {
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={chosen ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
                 }))}
-                {visibleLayers.stations && project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); handleStationClick(s.id); setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.setPointerCapture(e.pointerId) } }} onPointerUp={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }}>
+                {visibleLayers.stations && project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
                   <circle cx={s.x} cy={s.y} r={selectedStation === s.id || lineStart === s.id ? 9 : 6.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="3" />
                   {visibleLayers.labels && <text x={s.x} y={s.y - 16} textAnchor="middle" fill="#dfe4e7" fontSize="12" fontFamily="DM Sans, sans-serif" pointerEvents="none">{s.name}</text>}
                 </g>)}
