@@ -662,7 +662,7 @@ export default function App() {
                     {isMultiSelected && <path d={path} fill="none" stroke="#d8f36a" strokeWidth={trackWidth+5} strokeLinecap="round" strokeLinejoin="round" opacity=".48" pointerEvents="none" />}
                     {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth={laneLines.length === 1 ? trackWidth+6 : trackWidth+2} strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
                     {visibleLayers.infrastructure && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth={laneLines.length === 1 ? trackWidth+6 : trackWidth+2} strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
-                    {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={trackWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={inService ? undefined : '7 6'} pointerEvents="none" />}
+                    {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={trackWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={inService ? undefined : '12 8'} pointerEvents="none" />}
                   </g>
                 })})}
                 {visibleLayers.stations && project.stations.map(s => {
@@ -670,8 +670,13 @@ export default function App() {
                   const isEmphasized = selectedStation === s.id || lineStart === s.id || multiStations.includes(s.id)
                   const inService = s.inService !== false
                   return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''} ${multiStations.includes(s.id) ? 'multi-selected-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); if (movingStationId === s.id && e.button === 0) { draggedStation.current = false; setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.setPointerCapture(e.pointerId) } } }} onClick={e => { e.stopPropagation(); if (draggedStation.current) { draggedStation.current = false; return } queueStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
-                    {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill={inService ? '#f4f5f0' : 'none'} stroke="#0b0e11" strokeWidth="3.5" strokeDasharray={inService ? undefined : '4 3'} />}
-                    {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill={inService ? '#f4f5f0' : 'none'} stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" strokeDasharray={inService ? undefined : '3 2'} />}
+                    {isInterchange ? <>
+                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill="none" stroke="#0b0e11" strokeWidth="3.5" strokeDasharray={inService ? undefined : '8 6'} />
+                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 7.5 : 6.5} fill="#f4f5f0" stroke="none" />
+                    </> : <>
+                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 7.5} fill="none" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" strokeDasharray={inService ? undefined : '7 5'} />
+                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 6.5 : 5.5} fill="#f4f5f0" stroke="none" />
+                    </>}
                     {visibleLayers.labels && <text x={s.x} y={s.y - (isInterchange ? 19 : 16)} textAnchor="middle" fill="#dfe4e7" fontSize={stationFontSize} fontFamily={fontFamily} pointerEvents="none">{s.name}</text>}
                   </g>
                 })}
