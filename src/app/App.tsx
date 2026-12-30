@@ -23,12 +23,15 @@ function roundedPolylinePath(points: Point[], radius: number): string {
     const ux = inX / inLength, uy = inY / inLength, vx = outX / outLength, vy = outY / outLength
     const dot = Math.max(-1, Math.min(1, ux * vx + uy * vy)), angle = Math.acos(dot)
     if (angle < 0.001 || Math.abs(Math.PI - angle) < 0.001) { d += ` L ${corner.x} ${corner.y}`; continue }
-    const tangent = Math.min(radius * Math.tan(angle / 2), inLength * 0.45, outLength * 0.45)
-    const effectiveRadius = tangent / Math.tan(angle / 2)
+    // For a circular fillet, tangent distance = r / tan(interiorAngle / 2).
+    // Clamp it so short neighboring segments keep enough straight track.
+    const tangent = Math.min(radius / Math.tan(angle / 2), inLength * 0.45, outLength * 0.45)
+    const effectiveRadius = tangent * Math.tan(angle / 2)
     const start = { x: corner.x + ux * tangent, y: corner.y + uy * tangent }
     const end = { x: corner.x + vx * tangent, y: corner.y + vy * tangent }
+    // The path travels opposite to the incoming corner-to-prev vector.
     const cross = ux * vy - uy * vx
-    d += ` L ${start.x} ${start.y} A ${effectiveRadius} ${effectiveRadius} 0 0 ${cross > 0 ? 1 : 0} ${end.x} ${end.y}`
+    d += ` L ${start.x} ${start.y} A ${effectiveRadius} ${effectiveRadius} 0 0 ${cross < 0 ? 1 : 0} ${end.x} ${end.y}`
   }
   const last = points[points.length - 1]
   return d + ` L ${last.x} ${last.y}`
