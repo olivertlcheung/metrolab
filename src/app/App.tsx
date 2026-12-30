@@ -334,13 +334,12 @@ export default function App() {
       const left = Math.min(marquee.start.x, marquee.current.x), right = Math.max(marquee.start.x, marquee.current.x)
       const top = Math.min(marquee.start.y, marquee.current.y), bottom = Math.max(marquee.start.y, marquee.current.y)
       const inside = (p: Point) => p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
-      const stations = project.stations.filter(item => inside(item)).map(item => item.id)
       const segments: Array<{ lineId: string; from: string; to: string; index: number }> = []
       project.lines.forEach(route => route.stations.slice(1).forEach((to, index) => {
         const from = route.stations[index], a = project.stations.find(item => item.id === from), b = project.stations.find(item => item.id === to)
         if (a && b && inside(a) && inside(b)) segments.push({ lineId: route.id, from, to, index })
       }))
-      setMultiStations(stations); setMultiSegments(segments)
+      setMultiStations([]); setMultiSegments(segments)
       setSelectedStation(null); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties')
       setMarquee(null)
     }
@@ -364,6 +363,34 @@ export default function App() {
       route.stations.slice(1).forEach((to, index) => { if (selected.has(route.id + ':' + index)) next[segmentKey(route.stations[index], to, index)] = infrastructure })
       return { ...route, segmentInfrastructure: next }
     }) }))
+  }
+  const applyStyleToSelection = (style: SegmentStyle) => {
+    const selected = new Set(multiSegments.map(item => item.lineId + ':' + item.index))
+    setProject(v => ({ ...v, lines: v.lines.map(route => {
+      const next = { ...(route.segmentStyles || {}) }
+      route.stations.slice(1).forEach((to, index) => { if (selected.has(route.id + ':' + index)) next[segmentKey(route.stations[index], to, index)] = style })
+      return { ...route, segmentStyles: next }
+    }) }))
+  }
+  const toggleReverseForSelection = () => {
+    const selected = new Set(multiSegments.map(item => item.lineId + ':' + item.index))
+    setProject(v => ({ ...v, lines: v.lines.map(route => {
+      const next = { ...(route.segmentReversed || {}) }
+      route.stations.slice(1).forEach((to, index) => { if (selected.has(route.id + ':' + index)) { const key = segmentKey(route.stations[index], to, index); next[key] = !next[key] } })
+      return { ...route, segmentReversed: next }
+    }) }))
+  }
+  const getEffectiveSegmentStyle = (item: {lineId:string;from:string;to:string;index:number}): 'diagonal' | 'orthogonal' => {
+    const route = project.lines.find(l => l.id === item.lineId)
+    const stored = route?.segmentStyles?.[segmentKey(item.from,item.to,item.index)] || 'diagonal'
+    if (stored !== 'smart') return stored
+    const points = route ? routeGeometries(route)[item.index] || [] : []
+    return points.slice(1,-1).some((point,i) => {
+      const prev=points[i], next=points[i+2]
+      if(!prev||!next) return false
+      const ax=point.x-prev.x, ay=point.y-prev.y, bx=next.x-point.x, by=next.y-point.y
+      return Math.abs(ax*bx+ay*by)<0.001*Math.max(1,Math.hypot(ax,ay)*Math.hypot(bx,by))
+    }) ? 'orthogonal' : 'diagonal'
   }
   const deleteSelection = () => {
     if (selectedStation) {
@@ -459,6 +486,7 @@ export default function App() {
   const segmentInfrastructure = selectedSegment && segmentLine ? (segmentLine.segmentInfrastructure?.[segmentKey(selectedSegment.from, selectedSegment.to, selectedSegment.index)] || segmentLine.segmentInfrastructure?.[segmentKey(selectedSegment.from, selectedSegment.to)] || segmentLine.infrastructure || 'underground') : 'underground'
   const selectedSegmentKey = selectedSegment ? segmentKey(selectedSegment.from, selectedSegment.to, selectedSegment.index) : ''
   const selectedStoredStyle = selectedSegment && segmentLine ? segmentLine.segmentStyles?.[selectedSegmentKey] || 'diagonal' : 'diagonal'
+  const getStation = (id: string) => project.stations.find(s => s.id === id)
   const selectedGeometry = selectedSegment && segmentLine ? routeGeometries(segmentLine)[selectedSegment.index ?? 0] || [] : []
   const selectedIsOrthogonal = selectedGeometry.slice(1,-1).some((point, i) => {
     const prev = selectedGeometry[i], next = selectedGeometry[i + 2]
@@ -467,7 +495,6 @@ export default function App() {
     return Math.abs(ax * bx + ay * by) < 0.001 * Math.max(1, Math.hypot(ax,ay) * Math.hypot(bx,by))
   })
   const selectedSegmentStyle: SegmentStyle = selectedStoredStyle === 'smart' ? (selectedIsOrthogonal ? 'orthogonal' : 'diagonal') : selectedStoredStyle
-  const getStation = (id: string) => project.stations.find(s => s.id === id)
   const toggleCanvasFullscreen = async () => { if (!viewportRef.current) return; try { if (document.fullscreenElement === viewportRef.current) await document.exitFullscreen(); else await viewportRef.current.requestFullscreen() } catch { /* Fullscreen may be unavailable in embedded contexts. */ } }
   const fitCanvas = () => {
     if (!project.stations.length || !viewportRef.current) { setPan({ x: 0, y: 0 }); setZoom(1); return }
@@ -619,16 +646,18 @@ export default function App() {
               <div className="section-heading"><span>{t('layers')}</span></div>
               {([['tracks', t('layerTracks')], ['infrastructure', t('layerInfrastructure')], ['stations', t('layerStations')], ['labels', t('layerLabels')]] as const).map(([key, label]) => <label className="property-row" key={key}><span>{label}</span><input type="checkbox" checked={visibleLayers[key]} onChange={e => setVisibleLayers(v => ({ ...v, [key]: e.target.checked }))} /></label>)}
               <p className="drawer-help">{t('layerHelp')}</p>
-            </> : (multiStations.length > 0 || multiSegments.length > 0) ? <>
-              <div className="section-heading"><span>Multiple selection</span><span className="muted-tag">{multiStations.length + multiSegments.length} selected</span></div>
-              <div className="property-row"><span>Stations</span><strong>{multiStations.length}</strong></div>
-              <div className="property-row"><span>Segments</span><strong>{multiSegments.length}</strong></div>
-              {multiSegments.length > 0 && <><label className="field-label field-gap">Set infrastructure for selected segments</label><div className="infrastructure-options">
+            </> : multiSegments.length > 0 ? <>
+              <div className="section-heading"><span>Selected segments</span><span className="muted-tag">{multiSegments.length} selected</span></div>
+              <label className="field-label field-gap">Set infrastructure for selected segments</label><div className="infrastructure-options">
                 <button onClick={() => applyInfrastructureToSelection('underground')}>{t('underground')}</button>
                 <button onClick={() => applyInfrastructureToSelection('ground')}>{t('ground')}</button>
                 <button onClick={() => applyInfrastructureToSelection('elevated')}>{t('elevated')}</button>
-              </div></>}
-              <button className="delete-property" onClick={() => { setProject(v => ({ ...v, stations: v.stations.filter(item => !multiStations.includes(item.id)), lines: v.lines.map(route => ({ ...route, stations: route.stations.filter(id => !multiStations.includes(id)) })) })); setMultiStations([]); setMultiSegments([]) }}><Trash2 size={13} /> Delete selected stations</button>
+              </div>
+              <div className="segment-edit-controls">
+                <button className="segment-reverse-button" onClick={toggleReverseForSelection}>{t('reverseSegment')}</button>
+                <button className="segment-style-button" disabled={new Set(multiSegments.map(getEffectiveSegmentStyle)).size !== 1} onClick={() => applyStyleToSelection(getEffectiveSegmentStyle(multiSegments[0]) === 'diagonal' ? 'orthogonal' : 'diagonal')}>{new Set(multiSegments.map(getEffectiveSegmentStyle)).size !== 1 ? '形状不一致' : t(getEffectiveSegmentStyle(multiSegments[0]) === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')}</button>
+              </div>
+              <button className="delete-property" onClick={() => { setMultiSegments([]); setMultiStations([]) }}>Clear selection</button>
             </> : station ? <>
               <div className="section-heading"><span>{t('station')}</span><span className="muted-tag">{t('selected')}</span></div>
               <label className="field-label">{t('stationName')}</label><input className="property-input" value={station.name} onChange={e => updateStation(station.id, { name: e.target.value })} />
