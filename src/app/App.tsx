@@ -191,14 +191,16 @@ export default function App() {
     }
     const line = lines.find(item => item.id === targetLineId)!
     const route = [...line.stations]
-    if (route[route.length - 1] !== fromId) route.push(fromId)
+    const previousTail = route[route.length - 1]
+    const needsDisconnectedStart = route.length > 0 && previousTail !== fromId
+    if (needsDisconnectedStart) route.push(fromId)
     if (route[route.length - 1] !== toId) route.push(toId)
     const segmentStyles = { ...(line.segmentStyles || {}) }
     const segmentRouteBreaks = { ...(line.segmentRouteBreaks || {}) }
+    if (startsNewSession && needsDisconnectedStart) segmentRouteBreaks[segmentKey(previousTail, fromId, route.length - 2)] = true
     for (let i = Math.max(1, line.stations.length); i < route.length; i++) {
       const key = segmentKey(route[i - 1], route[i], i - 1)
-      segmentStyles[key] = nextSegmentStyle ?? 'diagonal'
-      if (startsNewSession && i === route.length - 1) segmentRouteBreaks[key] = true
+      if (!segmentRouteBreaks[key]) segmentStyles[key] = nextSegmentStyle ?? 'diagonal'
     }
     lines = lines.map(item => item.id === targetLineId ? { ...item, stations: route, segmentStyles, segmentRouteBreaks } : item)
     setProject(v => ({ ...v, lines })); setSelectedLine(targetLineId); setSelectedStation(null); setSelectedSegment(null)
@@ -264,7 +266,8 @@ export default function App() {
       const nextCosts: number[] = []
       const previousParents: number[] = []
       const currentFrom = route.stations[segment], currentTo = route.stations[segment + 1]
-      const startsNewSession = !!route.segmentRouteBreaks?.[segmentKey(currentFrom, currentTo, segment)]
+      const previousFrom = route.stations[segment - 1], previousTo = route.stations[segment]
+      const startsNewSession = !!route.segmentRouteBreaks?.[segmentKey(previousFrom, previousTo, segment - 1)]
       candidates[segment].forEach((candidate, candidateIndex) => {
         let bestCost = Number.POSITIVE_INFINITY, bestParent = 0
         if (startsNewSession) {
@@ -581,7 +584,7 @@ export default function App() {
                 {project.lines.map(l => { const geometries = routeGeometries(l); return l.stations.slice(1).map((toId, index) => {
                   const fromId = l.stations[index]
                   const a = getStation(fromId), b = getStation(toId)
-                  if (!a || !b) return null
+                  if (!a || !b || l.segmentRouteBreaks?.[segmentKey(fromId, toId, index)]) return null
                   const dx = b.x - a.x, dy = b.y - a.y
                   const basePoints = geometries[index] || [a,b]
                   // Coincident segments on different lines are distributed as full-width parallel lanes.
