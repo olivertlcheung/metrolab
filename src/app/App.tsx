@@ -70,7 +70,7 @@ export default function App() {
   const t = (key: string) => translations[language][key] ?? translations.en[key] ?? key
   const numberedName = (kind: "stationPrefix" | "linePrefix", number: number) => `${t(kind)} ${number}`
   const [activeTool, setActiveTool] = useState<Tool>('select')
-  const [nextSegmentStyle, setNextSegmentStyle] = useState<SegmentStyle>('smart')
+  const [nextSegmentStyle, setNextSegmentStyle] = useState<SegmentStyle | null>('smart')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [customSettingsOpen, setCustomSettingsOpen] = useState(false)
@@ -197,7 +197,7 @@ export default function App() {
       if (l.id !== targetLineId) return l
       const previousId = l.stations[l.stations.length - 1]
       const segmentStyles = { ...(l.segmentStyles || {}) }
-      if (previousId) segmentStyles[segmentKey(previousId, station.id, l.stations.length - 1)] = nextSegmentStyle
+      if (previousId) segmentStyles[segmentKey(previousId, station.id, l.stations.length - 1)] = nextSegmentStyle ?? 'diagonal'
       return { ...l, stations: [...l.stations, station.id], segmentStyles }
     })
     setProject(v => ({ ...v, nextStationNumber: stationNumber + 1, stations: [...v.stations, station], lines: nextLines }))
@@ -280,7 +280,7 @@ export default function App() {
       // Reusing an earlier station is intentional: it closes a loop or creates a route revisit.
       // Consecutive duplicate IDs are blocked to avoid zero-length segments.
       const segmentStyles = { ...(active.segmentStyles || {}) }
-      segmentStyles[segmentKey(active.stations[active.stations.length - 1], id, active.stations.length - 1)] = nextSegmentStyle
+      segmentStyles[segmentKey(active.stations[active.stations.length - 1], id, active.stations.length - 1)] = nextSegmentStyle ?? 'diagonal'
       updateLine(active.id, { stations: [...active.stations, id], segmentStyles })
     }
     setSelectedStation(null); setSelectedLine(active?.id ?? null); setSelectedSegment(null); setLineStart(null)
@@ -527,7 +527,7 @@ export default function App() {
             {languageOptions.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
           </select>
           {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${t(label)} (${shortcut})`}><Icon size={19} /><span>{t(label)}</span><kbd>{shortcut}</kbd></button>)}
-          <button className={`tool-button segment-style-toggle ${nextSegmentStyle === 'smart' ? 'active' : ''}`} onClick={() => setNextSegmentStyle('smart')} title={t('smartSegment')} aria-pressed={nextSegmentStyle === 'smart'}><Route size={18}/><span>{t('smartSegment')}</span></button>
+          <button className={`tool-button segment-style-toggle ${nextSegmentStyle === 'smart' ? 'active' : ''}`} onClick={() => setNextSegmentStyle(v => v === 'smart' ? null : 'smart')} title={t('smartSegment')} aria-pressed={nextSegmentStyle === 'smart'}><Route size={18}/><span>{t('smartSegment')}</span></button>
           {nextSegmentStyle !== 'smart' && <button className="tool-button segment-style-toggle active" onClick={() => setNextSegmentStyle(v => v === 'diagonal' ? 'orthogonal' : 'diagonal')} title={t(nextSegmentStyle === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')} aria-pressed="true"><Route size={18}/><span>{t(nextSegmentStyle === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')}</span></button>}
           <div className="rail-separator" />
           <button className={`tool-button ${settingsOpen?'active':''}`} onClick={()=>setSettingsOpen(v=>!v)} title={t('settings')}><Settings2 size={18}/><span>{t('settings')}</span><ChevronDown size={13} className={settingsOpen?'rail-chevron open':''}/></button>
@@ -538,7 +538,7 @@ export default function App() {
           </div>
         </aside>
         <aside className={`line-drawer ${drawerOpen ? 'open' : 'closed'}`}>
-          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={t('toggleLines')}>{drawerOpen ? t('collapse') : t('lines')} <ChevronDown size={13}/></button>
+          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={t('toggleLines')}>{drawerOpen ? <>{t('collapse')} <ChevronDown size={13}/></> : <ChevronRight size={15}/>}</button>
           {drawerOpen && <div className="drawer-content">
             <div className="drawer-title">{t('railwayLines')}</div>
             <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><Plus size={14}/> {t('newLine')}</button>
