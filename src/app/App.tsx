@@ -396,7 +396,7 @@ export default function App() {
             {project.stations.length === 0 && <div className="empty-state"><p>{t('emptyHint')}</p></div>}
             {lineStart && <div className="canvas-toast">{t('finishLine')}</div>}
             {isFullscreen && <>
-              <div className="fullscreen-left-panel">
+              <div className="fullscreen-left-panel" onPointerDown={e => e.stopPropagation()}>
                 <button className="fullscreen-panel-toggle" title={t('toggleLines')} onClick={() => setFullscreenLinesOpen(v => !v)}><PanelLeft size={17}/></button>
                 {fullscreenLinesOpen && <div className="fullscreen-panel-content">
                   <div className="fullscreen-panel-title">{t('railwayLines')}</div>
@@ -404,7 +404,7 @@ export default function App() {
                   {project.lines.map(item => <button key={item.id} className={`fullscreen-line-item ${activeLineId === item.id ? 'chosen' : ''}`} onClick={() => { setActiveLineId(item.id); setSelectedLine(item.id); setSelectedStation(null); setSelectedSegment(null) }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span></button>)}
                 </div>}
               </div>
-              <div className="fullscreen-right-panel">
+              <div className="fullscreen-right-panel" onPointerDown={e => e.stopPropagation()}>
                 <button className="fullscreen-panel-toggle" title={t('inspector')} onClick={() => setFullscreenInspectorOpen(v => !v)}><SlidersHorizontal size={17}/></button>
                 {fullscreenInspectorOpen && <div className="fullscreen-panel-content fullscreen-inspector-content">
                   <div className="fullscreen-panel-title">{t('inspector')}</div>
@@ -412,7 +412,7 @@ export default function App() {
                   {inspectorTab === 'layers' ? ([['tracks',t('layerTracks')],['infrastructure',t('layerInfrastructure')],['stations',t('layerStations')],['labels',t('layerLabels')]] as const).map(([key,label]) => <label className="property-row" key={key}><span>{label}</span><input type="checkbox" checked={visibleLayers[key]} onChange={e => setVisibleLayers(v => ({...v,[key]:e.target.checked}))}/></label>) : station ? <><div className="field-label">{t('stationName')}</div><input className="property-input" value={station.name} onChange={e => updateStation(station.id,{name:e.target.value})}/><div className="property-row"><span>{t('positionX')}</span><strong>{Math.round(station.x)}</strong></div><div className="property-row"><span>{t('positionY')}</span><strong>{Math.round(station.y)}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13}/>{t('deleteStation')}</button></> : selectedSegment && segmentLine ? <><div className="property-row"><span>{t('railwayLine')}</span><strong>{segmentLine.name}</strong></div><div className="property-row"><span>{t('station')}</span><strong>{getStation(selectedSegment.from)?.name} → {getStation(selectedSegment.to)?.name}</strong></div><div className="infrastructure-options">{(['underground','ground','elevated'] as const).map(kind => <button key={kind} className={segmentInfrastructure === kind ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id,selectedSegment.from,selectedSegment.to,kind,selectedSegment.index)}>{t(kind)}</button>)}</div></> : line ? <><div className="field-label">{t('lineName')}</div><input className="property-input" value={line.name} onChange={e => updateLine(line.id,{name:e.target.value})}/><div className="property-row"><span>{t('connectedStations')}</span><strong>{line.stations.length}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13}/>{t('deleteLine')}</button></> : <p className="drawer-help">{t('selectToInspect')}</p>}
                 </div>}
               </div>
-              <div className="fullscreen-tool-stack">
+              <div className="fullscreen-tool-stack" onPointerDown={e => e.stopPropagation()}>
                 <button className={`fullscreen-tool-button ${activeTool === 'select' ? 'active' : ''}`} title={t('selectCreate')} onClick={() => {setActiveTool('select');setLineStart(null)}}><MousePointer2 size={18}/></button>
                 <button className={`fullscreen-tool-button ${activeTool === 'pan' ? 'active' : ''}`} title={t('panCanvas')} onClick={() => {setActiveTool('pan');setLineStart(null)}}><Hand size={18}/></button>
                 <button className="fullscreen-tool-button fullscreen-exit" title="Exit fullscreen (Esc)" onClick={toggleCanvasFullscreen}><Minimize2 size={18}/></button>
