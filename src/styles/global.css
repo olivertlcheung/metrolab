@@ -111,3 +111,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .settings-range{display:flex;align-items:center;gap:9px}.settings-range input,.settings-slider{width:100%;accent-color:#d8f36a}.settings-range output{min-width:24px;color:#bfc8d0;font:10px 'DM Mono',monospace;text-align:right}
 .settings-select{width:100%;height:31px;padding:0 8px;border:1px solid #343c44;border-radius:5px;background:#1a2027;color:#e3e8ec;font-size:10px;outline:none}.settings-select:focus{border-color:#a9c75e}
 @keyframes settings-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+
+/* Always-active next-segment geometry mode control */
+.segment-style-toggle{margin-top:2px;border-color:#596b35!important;background:#242d1d!important;color:#d8f36a!important;box-shadow:inset 2px 0 0 #d8f36a}
+.segment-style-toggle:hover{background:#2b3621!important;border-color:#78904a!important}
