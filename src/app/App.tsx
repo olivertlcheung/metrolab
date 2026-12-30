@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  MousePointer2, Hand, CircleDot, Undo2, Redo2, ZoomIn, ZoomOut,
+  MousePointer2, Hand, Undo2, Redo2, ZoomIn, ZoomOut,
   Maximize2, Magnet, Layers3, FolderOpen, Save, ChevronDown, Plus,
-  Minus, Activity, Route, Map, SlidersHorizontal, Trash2, Download
+  Minus, Activity, Route, SlidersHorizontal, Trash2, Download
 } from 'lucide-react'
 
 type Tool = 'select' | 'pan'
@@ -223,7 +223,6 @@ export default function App() {
             </div>
           </div>
           <div ref={viewportRef} className={`canvas-viewport tool-${activeTool}`} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
-            <div className="canvas-hint"><span className="hint-pulse" /> CANVAS · {activeTool === 'select' ? 'CLICK EMPTY CANVAS TO CREATE & CONNECT A STATION' : 'INFINITE WORKSPACE'}</div>
             <svg ref={svgRef} className="network-svg" width="100%" height="100%">
               <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
                 {project.lines.map(l => {
@@ -248,7 +247,7 @@ export default function App() {
                 </g>)}
               </g>
             </svg>
-            {project.stations.length === 0 && <div className="empty-state"><div className="empty-icon"><Map size={27} strokeWidth={1.3} /></div><div className="empty-title">Your network starts here.</div><p>点击空白画布即可创建站点，并自动连接到当前线路。</p><div className="empty-actions"><button onClick={() => addStation({x: viewportRef.current ? viewportRef.current.clientWidth / 2 : 400, y: viewportRef.current ? viewportRef.current.clientHeight / 2 : 300})}><CircleDot size={15} /> Add first station</button></div></div>}
+            {project.stations.length === 0 && <div className="empty-state"><p>点击画布即可创建站点，并自动连接到当前线路。</p></div>}
             {lineStart && <div className="canvas-toast">连续点击车站以延长线路；按 Esc 结束绘制。</div>}
             <div className="canvas-coordinates">X: {Math.round(cursor.x)} &nbsp; Y: {Math.round(cursor.y)}</div>
           </div>
