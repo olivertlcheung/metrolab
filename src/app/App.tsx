@@ -93,6 +93,9 @@ export default function App() {
   const [selectedStation, setSelectedStation] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [selectedSegment, setSelectedSegment] = useState<{ lineId: string; from: string; to: string; index?: number } | null>(null)
+  const [multiStations, setMultiStations] = useState<string[]>([])
+  const [multiSegments, setMultiSegments] = useState<Array<{ lineId: string; from: string; to: string; index: number }>>([])
+  const [marquee, setMarquee] = useState<{ start: Point; current: Point } | null>(null)
   const [inspectorTab, setInspectorTab] = useState<'properties' | 'layers'>('properties')
   const [visibleLayers, setVisibleLayers] = useState({ tracks: true, infrastructure: true, stations: true, labels: true })
   const [lineStart, setLineStart] = useState<string | null>(null)
@@ -194,6 +197,12 @@ export default function App() {
   }
 
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.shiftKey && e.button === 0 && (e.target === e.currentTarget || e.target instanceof SVGSVGElement)) {
+      const point = worldPoint(e.clientX, e.clientY)
+      setMarquee({ start: point, current: point }); setPanning(null); setDragging(null)
+      e.currentTarget.setPointerCapture(e.pointerId)
+      return
+    }
     if (activeTool === 'pan' || e.button === 1) {
       setPanning({ pointer: { x: e.clientX, y: e.clientY }, origin: pan }); e.currentTarget.setPointerCapture(e.pointerId)
     } else if ((e.target === e.currentTarget || e.target instanceof SVGSVGElement) && activeTool === 'select') {
@@ -206,13 +215,30 @@ export default function App() {
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const p = worldPoint(e.clientX, e.clientY); setCursor(p)
+    if (marquee) { setMarquee({ ...marquee, current: p }); return }
     if (dragging) {
       const pos = snapPoint(p)
       setProject(v => ({ ...v, stations: v.stations.map(s => s.id === dragging.id ? { ...s, x: pos.x, y: pos.y } : s) }))
     }
     if (panning) setPan({ x: panning.origin.x + e.clientX - panning.pointer.x, y: panning.origin.y + e.clientY - panning.pointer.y })
   }
-  const finishPointer = () => { setDragging(null); setPanning(null) }
+  const finishPointer = () => {
+    if (marquee) {
+      const left = Math.min(marquee.start.x, marquee.current.x), right = Math.max(marquee.start.x, marquee.current.x)
+      const top = Math.min(marquee.start.y, marquee.current.y), bottom = Math.max(marquee.start.y, marquee.current.y)
+      const inside = (p: Point) => p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
+      const stations = project.stations.filter(item => inside(item)).map(item => item.id)
+      const segments: Array<{ lineId: string; from: string; to: string; index: number }> = []
+      project.lines.forEach(route => route.stations.slice(1).forEach((to, index) => {
+        const from = route.stations[index], a = project.stations.find(item => item.id === from), b = project.stations.find(item => item.id === to)
+        if (a && b && inside(a) && inside(b)) segments.push({ lineId: route.id, from, to, index })
+      }))
+      setMultiStations(stations); setMultiSegments(segments)
+      setSelectedStation(null); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties')
+      setMarquee(null)
+    }
+    setDragging(null); setPanning(null)
+  }
 
   const updateStation = (id: string, patch: Partial<Station>) =>
     setProject(v => ({ ...v, stations: v.stations.map(s => s.id === id ? { ...s, ...patch } : s) }))
@@ -220,6 +246,14 @@ export default function App() {
     setProject(v => ({ ...v, lines: v.lines.map(l => l.id === id ? { ...l, ...patch } : l) }))
   const updateSegmentInfrastructure = (lineId: string, from: string, to: string, infrastructure: Infrastructure, index?: number) =>
     setProject(v => ({ ...v, lines: v.lines.map(l => l.id === lineId ? { ...l, segmentInfrastructure: { ...(l.segmentInfrastructure || {}), [segmentKey(from, to, index)]: infrastructure } } : l) }))
+  const applyInfrastructureToSelection = (infrastructure: Infrastructure) => {
+    const selected = new Set(multiSegments.map(item => item.lineId + ':' + item.index))
+    setProject(v => ({ ...v, lines: v.lines.map(route => {
+      const next = { ...(route.segmentInfrastructure || {}) }
+      route.stations.slice(1).forEach((to, index) => { if (selected.has(route.id + ':' + index)) next[segmentKey(route.stations[index], to, index)] = infrastructure })
+      return { ...route, segmentInfrastructure: next }
+    }) }))
+  }
   const deleteSelection = () => {
     if (selectedStation) {
       setProject(v => ({ ...v, stations: v.stations.filter(s => s.id !== selectedStation), lines: v.lines.map(l => ({ ...l, stations: l.stations.filter(id => id !== selectedStation) })) }))
@@ -375,8 +409,9 @@ export default function App() {
                   const path = roundedPolylinePath(basePoints.map(point => ({ x: point.x + ox, y: point.y + oy })), project.cornerRadius ?? 24)
                   const key = segmentKey(fromId, toId, index)
                   const infra = l.segmentInfrastructure?.[key] || l.segmentInfrastructure?.[segmentKey(fromId, toId)] || l.infrastructure || 'underground'
-                  return <g key={l.id + key} className="line-object">
-                    <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
+                  const isMultiSelected = multiSegments.some(item => item.lineId === l.id && item.index === index)
+                  return <g key={l.id + key} className={isMultiSelected ? 'line-object multi-selected' : 'line-object'}>
+                    <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setMultiStations([]); setMultiSegments([]); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
                     {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
                     {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
@@ -384,7 +419,7 @@ export default function App() {
                 }))}
                 {visibleLayers.stations && project.stations.map(s => {
                   const isInterchange = project.lines.filter(route => route.stations.includes(s.id)).length > 1
-                  const isEmphasized = selectedStation === s.id || lineStart === s.id
+                  const isEmphasized = selectedStation === s.id || lineStart === s.id || multiStations.includes(s.id)
                   return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
                     {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill="#f4f5f0" stroke="#0b0e11" strokeWidth="3.5" />}
                     {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" />}
@@ -393,6 +428,7 @@ export default function App() {
                 })}
               </g>
             </svg>
+            {marquee && <div className="selection-marquee" style={{ left: Math.min(marquee.start.x, marquee.current.x) * zoom + pan.x, top: Math.min(marquee.start.y, marquee.current.y) * zoom + pan.y, width: Math.abs(marquee.current.x - marquee.start.x) * zoom, height: Math.abs(marquee.current.y - marquee.start.y) * zoom }} />}
             {project.stations.length === 0 && <div className="empty-state"><p>{t('emptyHint')}</p></div>}
             {lineStart && <div className="canvas-toast">{t('finishLine')}</div>}
             {isFullscreen && <>
@@ -427,9 +463,20 @@ export default function App() {
           <div className="inspector-tabs"><button className={inspectorTab === 'properties' ? 'selected' : ''} onClick={() => setInspectorTab('properties')}>{t('properties')}</button><button className={inspectorTab === 'layers' ? 'selected' : ''} onClick={() => setInspectorTab('layers')}>{t('layers')}</button></div>
           <div className="inspector-content">
             {inspectorTab === 'layers' ? <>
+
               <div className="section-heading"><span>{t('layers')}</span></div>
               {([['tracks', t('layerTracks')], ['infrastructure', t('layerInfrastructure')], ['stations', t('layerStations')], ['labels', t('layerLabels')]] as const).map(([key, label]) => <label className="property-row" key={key}><span>{label}</span><input type="checkbox" checked={visibleLayers[key]} onChange={e => setVisibleLayers(v => ({ ...v, [key]: e.target.checked }))} /></label>)}
               <p className="drawer-help">{t('layerHelp')}</p>
+            </> : (multiStations.length > 0 || multiSegments.length > 0) ? <>
+              <div className="section-heading"><span>Multiple selection</span><span className="muted-tag">{multiStations.length + multiSegments.length} selected</span></div>
+              <div className="property-row"><span>Stations</span><strong>{multiStations.length}</strong></div>
+              <div className="property-row"><span>Segments</span><strong>{multiSegments.length}</strong></div>
+              {multiSegments.length > 0 && <><label className="field-label field-gap">Set infrastructure for selected segments</label><div className="infrastructure-options">
+                <button onClick={() => applyInfrastructureToSelection('underground')}>{t('underground')}</button>
+                <button onClick={() => applyInfrastructureToSelection('ground')}>{t('ground')}</button>
+                <button onClick={() => applyInfrastructureToSelection('elevated')}>{t('elevated')}</button>
+              </div></>}
+              <button className="delete-property" onClick={() => { setProject(v => ({ ...v, stations: v.stations.filter(item => !multiStations.includes(item.id)), lines: v.lines.map(route => ({ ...route, stations: route.stations.filter(id => !multiStations.includes(id)) })) })); setMultiStations([]); setMultiSegments([]) }}><Trash2 size={13} /> Delete selected stations</button>
             </> : station ? <>
               <div className="section-heading"><span>{t('station')}</span><span className="muted-tag">{t('selected')}</span></div>
               <label className="field-label">{t('stationName')}</label><input className="property-input" value={station.name} onChange={e => updateStation(station.id, { name: e.target.value })} />
