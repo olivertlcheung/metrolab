@@ -136,3 +136,22 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tool-rail .rail-bottom{flex:none;margin-top:auto;position:sticky;bottom:0;padding-top:8px;padding-bottom:1px;background:linear-gradient(to bottom,rgba(17,20,25,.92),#111419 12px)}
 /* Native trackpad two-finger scroll pans the canvas in every direction. */
 .canvas-viewport{touch-action:none;overscroll-behavior:contain}
+
+
+/* Prevent accidental browser text selection while manipulating the network canvas. */
+.canvas-viewport,
+.canvas-viewport * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.canvas-viewport input,
+.canvas-viewport textarea,
+.canvas-viewport [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.station-object {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
