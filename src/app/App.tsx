@@ -39,6 +39,15 @@ function roundedPolylinePath(points: Point[], radius: number): string {
 }
 
 type Language = 'en' | 'zh-CN' | 'zh-TW' | 'fr' | 'ja' | 'ko' | 'es'
+const entryCopy: Record<Language, { eyebrow: string; title: string; subtitle: string; signIn: string; createAccount: string; guest: string; language: string; soon: string }> = {
+  en: { eyebrow: 'NETWORK DESIGN STUDIO', title: 'Welcome to MetroLab', subtitle: 'Design, explore, and build your own transit network.', signIn: 'Sign in', createAccount: 'Create an account', guest: 'Continue as a guest', language: 'Language', soon: 'Coming soon' },
+  'zh-CN': { eyebrow: '路网设计工作室', title: '欢迎来到 MetroLab', subtitle: '设计、探索并构建属于你的轨道交通网络。', signIn: '登录', createAccount: '创建账户', guest: '以访客身份继续', language: '语言', soon: '即将推出' },
+  'zh-TW': { eyebrow: '路網設計工作室', title: '歡迎來到 MetroLab', subtitle: '設計、探索並建立專屬的軌道交通路網。', signIn: '登入', createAccount: '建立帳戶', guest: '以訪客身分繼續', language: '語言', soon: '即將推出' },
+  fr: { eyebrow: 'STUDIO DE CONCEPTION DE RÉSEAUX', title: 'Bienvenue sur MetroLab', subtitle: 'Concevez et explorez votre propre réseau de transport.', signIn: 'Se connecter', createAccount: 'Créer un compte', guest: 'Continuer en tant qu’invité', language: 'Langue', soon: 'Bientôt disponible' },
+  ja: { eyebrow: 'ネットワークデザインスタジオ', title: 'MetroLabへようこそ', subtitle: '自分だけの交通ネットワークを設計・探索しましょう。', signIn: 'ログイン', createAccount: 'アカウントを作成', guest: 'ゲストとして続行', language: '言語', soon: '近日公開' },
+  ko: { eyebrow: '네트워크 디자인 스튜디오', title: 'MetroLab에 오신 것을 환영합니다', subtitle: '나만의 교통 네트워크를 설계하고 탐색하세요.', signIn: '로그인', createAccount: '계정 만들기', guest: '게스트로 계속하기', language: '언어', soon: '출시 예정' },
+  es: { eyebrow: 'ESTUDIO DE DISEÑO DE REDES', title: 'Te damos la bienvenida a MetroLab', subtitle: 'Diseña y explora tu propia red de transporte.', signIn: 'Iniciar sesión', createAccount: 'Crear una cuenta', guest: 'Continuar como invitado', language: 'Idioma', soon: 'Próximamente' },
+}
 const languageOptions: { code: Language; label: string }[] = [
   { code: 'en', label: 'English' }, { code: 'zh-CN', label: '简体中文' }, { code: 'zh-TW', label: '繁體中文' },
   { code: 'fr', label: 'Français' }, { code: 'ja', label: '日本語' }, { code: 'ko', label: '한국어' }, { code: 'es', label: 'Español' },
@@ -67,6 +76,8 @@ export default function App() {
     const saved = localStorage.getItem('metrolab-language')
     return languageOptions.some(option => option.code === saved) ? saved as Language : 'en'
   })
+  const [showEntry, setShowEntry] = useState(() => localStorage.getItem('metrolab-entry-choice') !== 'guest')
+  const entry = entryCopy[language]
   const t = (key: string) => translations[language][key] ?? translations.en[key] ?? key
   const numberedName = (kind: "stationPrefix" | "linePrefix", number: number) => `${t(kind)} ${number}`
   const [activeTool, setActiveTool] = useState<Tool>('select')
@@ -570,6 +581,30 @@ export default function App() {
     setZoom(Math.max(.25, z)); setPan({ x: viewportRef.current.clientWidth / 2 - ((Math.min(...xs) + Math.max(...xs)) / 2) * z, y: viewportRef.current.clientHeight / 2 - ((Math.min(...ys) + Math.max(...ys)) / 2) * z })
   }
 
+  if (showEntry) return (
+    <main className="entry-screen">
+      <div className="entry-language">
+        <label htmlFor="entry-language-select">{entry.language}</label>
+        <select id="entry-language-select" value={language} onChange={e => setLanguage(e.target.value as Language)}>
+          {languageOptions.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
+        </select>
+      </div>
+      <section className="entry-card">
+        <div className="entry-mark"><Route size={27} strokeWidth={2.2} /></div>
+        <div className="entry-eyebrow">{entry.eyebrow}</div>
+        <h1>{entry.title}</h1>
+        <p>{entry.subtitle}</p>
+        <div className="entry-actions">
+          <button className="entry-primary" type="button" title={entry.soon} disabled>{entry.signIn}</button>
+          <button className="entry-secondary" type="button" title={entry.soon} disabled>{entry.createAccount}</button>
+          <div className="entry-divider"><span>OR</span></div>
+          <button className="entry-guest" type="button" onClick={() => { localStorage.setItem('metrolab-entry-choice', 'guest'); setShowEntry(false) }}>{entry.guest}<ChevronRight size={17} /></button>
+        </div>
+        <div className="entry-footnote">{entry.soon}: {entry.signIn} · {entry.createAccount}</div>
+      </section>
+      <div className="entry-brand">METROLAB <span>STUDIO</span></div>
+    </main>
+  )
   return (
     <main className="studio" style={{fontFamily}}>
       <header className="topbar">
