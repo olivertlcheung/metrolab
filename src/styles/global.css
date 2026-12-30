@@ -159,3 +159,28 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* Small instruction beneath the Settings control in the tool rail */
 .rail-hint{padding:2px 9px 5px;color:#707985;font-size:9px;line-height:1.5;}
+
+
+/* First-visit welcome and guest entry */
+.entry-screen{min-height:100vh;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#1b2426 0%,#10151a 42%,#090b0e 100%);color:#e8eaed;padding:72px 24px 54px}
+.entry-screen:before{content:"";position:absolute;inset:0;opacity:.22;pointer-events:none;background-image:radial-gradient(#77818b .7px,transparent .7px);background-size:24px 24px;mask-image:linear-gradient(transparent,black 20%,black 80%,transparent)}
+.entry-language{position:absolute;top:28px;right:32px;z-index:1;display:flex;align-items:center;gap:10px;color:#89939e;font-size:11px}
+.entry-language select{height:34px;min-width:128px;padding:0 10px;border:1px solid #343c45;border-radius:5px;background:#171c22;color:#e8eaed;font:11px 'DM Sans',sans-serif}
+.entry-card{position:relative;z-index:1;width:min(440px,100%);padding:44px 42px 35px;text-align:center;border:1px solid #2b333b;border-radius:12px;background:linear-gradient(145deg,#171d22ed,#11161bed);box-shadow:0 24px 90px #0008}
+.entry-mark{width:58px;height:58px;margin:0 auto 25px;display:grid;place-items:center;border-radius:13px;background:#d8f36a;color:#171b0b;box-shadow:0 8px 30px #d8f36a22}
+.entry-eyebrow{font:9px 'DM Mono',monospace;letter-spacing:2px;color:#9bad70}
+.entry-card h1{margin:13px 0 9px;font-size:27px;letter-spacing:-.8px;font-weight:600;color:#f0f2f3}
+.entry-card>p{margin:0 auto 29px;max-width:300px;color:#929ca6;font-size:12px;line-height:1.7}
+.entry-actions{display:grid;gap:10px}
+.entry-actions button{height:43px;border-radius:6px;font:600 12px 'DM Sans',sans-serif}
+.entry-primary{border:0;background:#d8f36a;color:#171b0b}
+.entry-secondary{border:1px solid #3a444d;background:#1a2026;color:#cbd2d8}
+.entry-actions button:disabled{opacity:.48;cursor:not-allowed}
+.entry-divider{display:flex;align-items:center;gap:12px;margin:7px 0;color:#68737d;font:9px 'DM Mono',monospace}
+.entry-divider:before,.entry-divider:after{content:"";height:1px;flex:1;background:#303840}
+.entry-guest{display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid #526239;background:#20291b;color:#d8f36a}
+.entry-guest:hover{background:#29351f;border-color:#71864a}
+.entry-footnote{margin-top:18px;color:#65707a;font-size:9px}
+.entry-brand{position:absolute;bottom:24px;color:#87919b;font:700 10px 'DM Mono',monospace;letter-spacing:2px}
+.entry-brand span{font-weight:400;color:#59636e}
+@media(max-width:520px){.entry-language{top:18px;right:18px}.entry-card{padding:36px 24px 29px}.entry-card h1{font-size:23px}}
