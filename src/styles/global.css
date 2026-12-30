@@ -65,3 +65,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* Language selector */
 .language-label{display:block;padding:8px 9px 4px;color:#78828d;font:9px 'DM Mono',monospace;letter-spacing:.9px}.language-select{width:100%;height:33px;margin:0 0 8px;padding:0 8px;border:1px solid #343c45;border-radius:5px;background:#191e24;color:#dce1e5;font:10px 'DM Sans',sans-serif;outline:none}.language-select:focus{border-color:#a9c75e}.language-select option{background:#191e24;color:#e8eaed}
+
+
+/* Refined inline network-name editing */
+.project-name{gap:10px;min-width:0}
+.project-name input{width:180px;min-width:80px;height:27px;padding:2px 0 3px;border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;color:#c3c8cf;font:500 12px 'DM Sans',sans-serif;letter-spacing:.05px;transition:border-color .16s ease,color .16s ease}
+.project-name input:hover{color:#e5e9ed}
+.project-name input:focus{border-bottom-color:#d8f36a;color:#f0f2f4;caret-color:#d8f36a}
+.project-name input::selection{background:#52632b;color:#fff}
