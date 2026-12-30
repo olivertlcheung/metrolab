@@ -360,7 +360,6 @@ export default function App() {
                   const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
                   const elbow = { x: a.x + Math.sign(dx) * diagonal, y: a.y + Math.sign(dy) * diagonal }
                   const basePoints = [a, elbow, b]
-                  const basePath = roundedPolylinePath([a, elbow, b], project.cornerRadius ?? 24)
                   // Coincident segments on different lines are distributed as full-width parallel lanes.
                   // Sort by line order for stable placement and use a canonical direction so reversed routes offset consistently.
                   const parallelLines = project.lines.filter(other => other.id !== l.id && other.stations.some((stationId, i) => i > 0 && ((other.stations[i - 1] === fromId && stationId === toId) || (other.stations[i - 1] === toId && stationId === fromId))))
