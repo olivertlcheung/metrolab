@@ -6,10 +6,10 @@ import {
 } from 'lucide-react'
 
 type Tool = 'select' | 'pan'
-type Station = { id: string; x: number; y: number; name: string }
+type Station = { id: string; x: number; y: number; name: string; inService?: boolean }
 type Infrastructure = 'underground' | 'ground' | 'elevated'
 type SegmentStyle = 'smart' | 'diagonal' | 'orthogonal'
-type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; segmentStyles?: Record<string, SegmentStyle>; segmentReversed?: Record<string, boolean>; segmentRouteBreaks?: Record<string, boolean>; segmentRouteStarts?: Record<string, boolean>; infrastructure?: Infrastructure }
+type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; segmentStyles?: Record<string, SegmentStyle>; segmentReversed?: Record<string, boolean>; segmentRouteBreaks?: Record<string, boolean>; segmentRouteStarts?: Record<string, boolean>; segmentInService?: Record<string, boolean>; infrastructure?: Infrastructure }
 type Project = { name: string; stations: Station[]; lines: RailwayLine[]; nextStationNumber?: number; cornerRadius?: number }
 type Point = { x: number; y: number }
 function roundedPolylinePath(points: Point[], radius: number): string {
@@ -228,6 +228,13 @@ export default function App() {
     }
     lines = lines.map(item => item.id === targetLineId ? { ...item, stations: route, segmentStyles, segmentRouteBreaks, segmentRouteStarts } : item)
     setProject(v => ({ ...v, lines })); setSelectedLine(targetLineId); setSelectedStation(null); setSelectedSegment(null)
+  }
+  const toggleStationService = (stationId: string) => {
+    setProject(v => ({ ...v, stations: v.stations.map(item => item.id === stationId ? { ...item, inService: item.inService === false ? true : false } : item) }))
+  }
+  const toggleSegmentService = (lineId: string, fromId: string, toId: string, index: number) => {
+    const key = segmentKey(fromId, toId, index)
+    setProject(v => ({ ...v, lines: v.lines.map(item => item.id === lineId ? { ...item, segmentInService: { ...(item.segmentInService || {}), [key]: item.segmentInService?.[key] === false } } : item) }))
   }
   const addStation = (p: Point) => {
     const point = snapPoint(p), stationNumber = project.nextStationNumber || 1
@@ -648,22 +655,38 @@ export default function App() {
                   const path = roundedPolylinePath(basePoints.map(point => ({ x: point.x + ox, y: point.y + oy })), project.cornerRadius ?? 24)
                   const key = segmentKey(fromId, toId, index)
                   const infra = l.segmentInfrastructure?.[key] || l.segmentInfrastructure?.[segmentKey(fromId, toId)] || l.infrastructure || 'underground'
+                  const inService = l.segmentInService?.[key] !== false
                   const isMultiSelected = multiSegments.some(item => item.lineId === l.id && item.index === index)
+                  const controlX = (a.x + b.x) / 2 + ox + 16
+                  const controlY = (a.y + b.y) / 2 + oy - 14
                   return <g key={l.id + key} className={isMultiSelected ? 'line-object multi-selected' : 'line-object'}>
                     <path d={path} fill="none" stroke="transparent" strokeWidth={Math.max(22,trackWidth*3)} strokeLinejoin="round" onClick={e => { e.stopPropagation(); setMultiStations([]); setMultiSegments([]); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
                     {isMultiSelected && <path d={path} fill="none" stroke="#d8f36a" strokeWidth={trackWidth+5} strokeLinecap="round" strokeLinejoin="round" opacity=".48" pointerEvents="none" />}
                     {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth={laneLines.length === 1 ? trackWidth+6 : trackWidth+2} strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
                     {visibleLayers.infrastructure && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth={laneLines.length === 1 ? trackWidth+6 : trackWidth+2} strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
-                    {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={trackWidth} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
+                    {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={trackWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={inService ? undefined : '7 6'} pointerEvents="none" />}
+                    <g className="service-toggle" transform={`translate(${controlX} ${controlY})`} role="button" tabIndex={0} aria-label="投入运营" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleSegmentService(l.id, fromId, toId, index) }}>
+                      <rect x="-4" y="-10" width="68" height="19" rx="8" fill="#171c22" stroke="#59636e" strokeWidth="1" />
+                      <text x="1" y="3" fill="#dce2e7" fontSize="8" pointerEvents="none">投入运营</text>
+                      <rect x="43" y="-5" width="19" height="10" rx="5" fill={inService ? '#a9d84b' : '#59636e'} />
+                      <circle cx={inService ? 57 : 48} cy="0" r="3.5" fill="#fff" />
+                    </g>
                   </g>
                 })})}
                 {visibleLayers.stations && project.stations.map(s => {
                   const isInterchange = project.lines.filter(route => route.stations.includes(s.id)).length > 1
                   const isEmphasized = selectedStation === s.id || lineStart === s.id || multiStations.includes(s.id)
+                  const inService = s.inService !== false
                   return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''} ${multiStations.includes(s.id) ? 'multi-selected-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); if (movingStationId === s.id && e.button === 0) { draggedStation.current = false; setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.setPointerCapture(e.pointerId) } } }} onClick={e => { e.stopPropagation(); if (draggedStation.current) { draggedStation.current = false; return } queueStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
-                    {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill="#f4f5f0" stroke="#0b0e11" strokeWidth="3.5" />}
-                    {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" />}
+                    {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill={inService ? '#f4f5f0' : 'none'} stroke="#0b0e11" strokeWidth="3.5" strokeDasharray={inService ? undefined : '4 3'} />}
+                    {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill={inService ? '#f4f5f0' : 'none'} stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" strokeDasharray={inService ? undefined : '3 2'} />}
                     {visibleLayers.labels && <text x={s.x} y={s.y - (isInterchange ? 19 : 16)} textAnchor="middle" fill="#dfe4e7" fontSize={stationFontSize} fontFamily={fontFamily} pointerEvents="none">{s.name}</text>}
+                    <g className="service-toggle" transform={`translate(${s.x + 16} ${s.y - 13})`} role="button" tabIndex={0} aria-label="投入运营" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleStationService(s.id) }}>
+                      <rect x="-4" y="-10" width="68" height="19" rx="8" fill="#171c22" stroke="#59636e" strokeWidth="1" />
+                      <text x="1" y="3" fill="#dce2e7" fontSize="8" pointerEvents="none">投入运营</text>
+                      <rect x="43" y="-5" width="19" height="10" rx="5" fill={inService ? '#a9d84b' : '#59636e'} />
+                      <circle cx={inService ? 57 : 48} cy="0" r="3.5" fill="#fff" />
+                    </g>
                   </g>
                 })}
               </g>
