@@ -156,7 +156,7 @@ export default function App() {
       return
     }
     if (!editing && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); deleteSelection() }
-  }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project, snap])
+  }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, selectedSegment, multiSegments, project, snap])
 
   const worldPoint = (clientX: number, clientY: number): Point => {
     const rect = viewportRef.current!.getBoundingClientRect()
@@ -642,6 +642,10 @@ export default function App() {
                 <button className={segmentInfrastructure === 'underground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'underground', selectedSegment.index)}>{t('underground')}</button>
                 <button className={segmentInfrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'ground', selectedSegment.index)}>{t('ground')}</button>
                 <button className={segmentInfrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'elevated', selectedSegment.index)}>{t('elevated')}</button>
+              </div>
+              <div className="segment-edit-controls">
+                <button className="segment-reverse-button" onClick={() => toggleSegmentReverse(segmentLine.id, selectedSegment.from, selectedSegment.to, selectedSegment.index ?? 0)}>{t('reverseSegment')}</button>
+                <button className="segment-style-button" onClick={() => updateSegmentStyle(segmentLine.id, selectedSegment.from, selectedSegment.to, selectedSegment.index ?? 0, selectedSegmentStyle === 'diagonal' ? 'orthogonal' : 'diagonal')}>{t(selectedSegmentStyle === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')}</button>
               </div>
             </> : line ? <>
               <div className="section-heading"><span>{t('railwayLine')}</span><span className="muted-tag">{t('selected')}</span></div>
