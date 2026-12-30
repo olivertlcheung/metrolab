@@ -192,17 +192,19 @@ export default function App() {
     const line = lines.find(item => item.id === targetLineId)!
     const route = [...line.stations]
     const previousTail = route[route.length - 1]
+    // A route with no stations must explicitly store BOTH endpoints of its first edge.
+    // For an existing route, add a non-rendered break only when the new session starts
+    // somewhere other than the old tail; never connect the old tail to the new origin.
     const needsDisconnectedStart = route.length > 0 && previousTail !== fromId
-    if (needsDisconnectedStart) route.push(fromId)
+    if (route.length === 0 || needsDisconnectedStart) route.push(fromId)
     if (route[route.length - 1] !== toId) route.push(toId)
     const segmentStyles = { ...(line.segmentStyles || {}) }
     const segmentRouteBreaks = { ...(line.segmentRouteBreaks || {}) }
     const segmentRouteStarts = { ...(line.segmentRouteStarts || {}) }
-    // A disconnected bridge preserves one ordered route record without drawing a false link.
     if (needsDisconnectedStart) segmentRouteBreaks[segmentKey(previousTail, fromId, route.length - 2)] = true
-    // Reset smart-routing history on the first real edge of every drawing session,
-    // even when the chosen start station is already the old route's final station.
-    if (startsNewSession && route.length > 1) segmentRouteStarts[segmentKey(route[route.length - 2], route[route.length - 1], route.length - 2)] = true
+    // The first actual edge in this drawing session starts a fresh routing context.
+    const newEdgeIndex = route.length - 2
+    if (startsNewSession && newEdgeIndex >= 0) segmentRouteStarts[segmentKey(route[newEdgeIndex], route[newEdgeIndex + 1], newEdgeIndex)] = true
     for (let i = Math.max(1, line.stations.length); i < route.length; i++) {
       const key = segmentKey(route[i - 1], route[i], i - 1)
       if (!segmentRouteBreaks[key]) segmentStyles[key] = nextSegmentStyle ?? 'diagonal'
