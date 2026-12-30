@@ -125,3 +125,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .segment-edit-controls .segment-style-button{border-color:#596b35;color:#d8f36a}
 
 .segment-edit-controls button:disabled{opacity:.32;cursor:not-allowed;border-color:#343c44;color:#68727c;background:#191e24}
+
+
+/* Keep the left tool rail at its designed type scale; scroll the rail instead of compressing tools. */
+.tool-rail{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3a424a transparent}
+.tool-rail::-webkit-scrollbar{width:6px}
+.tool-rail::-webkit-scrollbar-track{background:transparent}
+.tool-rail::-webkit-scrollbar-thumb{background:#3a424a;border-radius:6px}
+.tool-rail .rail-bottom{flex:none;margin-top:auto;position:sticky;bottom:0;padding-top:8px;padding-bottom:1px;background:linear-gradient(to bottom,rgba(17,20,25,.92),#111419 12px)}
+/* Native trackpad two-finger scroll pans the canvas in every direction. */
+.canvas-viewport{touch-action:none;overscroll-behavior:contain}
