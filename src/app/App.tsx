@@ -76,7 +76,7 @@ export default function App() {
     const saved = localStorage.getItem('metrolab-language')
     return languageOptions.some(option => option.code === saved) ? saved as Language : 'en'
   })
-  const [showEntry, setShowEntry] = useState(() => localStorage.getItem('metrolab-entry-choice') !== 'guest')
+  const [showEntry, setShowEntry] = useState(true)
   const entry = entryCopy[language]
   const t = (key: string) => translations[language][key] ?? translations.en[key] ?? key
   const numberedName = (kind: "stationPrefix" | "linePrefix", number: number) => `${t(kind)} ${number}`
@@ -598,7 +598,7 @@ export default function App() {
           <button className="entry-primary" type="button" title={entry.soon} disabled>{entry.signIn}</button>
           <button className="entry-secondary" type="button" title={entry.soon} disabled>{entry.createAccount}</button>
           <div className="entry-divider"><span>OR</span></div>
-          <button className="entry-guest" type="button" onClick={() => { localStorage.setItem('metrolab-entry-choice', 'guest'); setShowEntry(false) }}>{entry.guest}<ChevronRight size={17} /></button>
+          <button className="entry-guest" type="button" onClick={() => setShowEntry(false)}>{entry.guest}<ChevronRight size={17} /></button>
         </div>
         <div className="entry-footnote">{entry.soon}: {entry.signIn} · {entry.createAccount}</div>
       </section>
