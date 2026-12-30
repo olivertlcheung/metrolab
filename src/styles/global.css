@@ -47,11 +47,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Minimal line drawer and expanded color studio */
 .line-drawer{flex:0 0 auto;min-width:0;z-index:3}
 .line-drawer.closed{width:42px;min-width:42px;overflow:hidden}
-.line-drawer.open{width:218px;min-width:218px}
+.line-drawer.open{width:270px;min-width:270px}
 .drawer-toggle{right:7px;top:10px;width:auto;min-width:32px;height:26px;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:3px;font-size:9px;white-space:nowrap}
 .line-drawer.closed .drawer-toggle{right:7px;width:27px;min-width:27px;padding:0;transform:none}
 .line-drawer.open .drawer-toggle{right:7px}
-.drawer-content{width:218px}
+.drawer-content{width:270px}
 .drawer-color-editor{margin-top:18px;padding-top:14px;border-top:1px solid #2b3239}
 .recommended-colors{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:9px 0 16px}
 .recommended-colors button{width:24px;height:24px;border:2px solid #101419;border-radius:50%;outline:1px solid transparent}
