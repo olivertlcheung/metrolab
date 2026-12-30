@@ -115,8 +115,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes settings-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 
 /* Always-active next-segment geometry mode control */
-.segment-style-toggle{margin-top:2px;border-color:#596b35!important;background:#242d1d!important;color:#d8f36a!important;box-shadow:inset 2px 0 0 #d8f36a}
-.segment-style-toggle:hover{background:#2b3621!important;border-color:#78904a!important}
+.segment-style-toggle{margin-top:2px}
+.segment-style-toggle.active{border-color:#596b35;background:#242d1d;color:#d8f36a;box-shadow:inset 2px 0 0 #d8f36a}
+.segment-style-toggle:not(.active):hover{background:#1b2027;border-color:#39434a;color:#e6e9ed}
 
 /* Selected segment editing controls */
 .segment-edit-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
