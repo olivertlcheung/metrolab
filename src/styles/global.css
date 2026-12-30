@@ -115,3 +115,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Always-active next-segment geometry mode control */
 .segment-style-toggle{margin-top:2px;border-color:#596b35!important;background:#242d1d!important;color:#d8f36a!important;box-shadow:inset 2px 0 0 #d8f36a}
 .segment-style-toggle:hover{background:#2b3621!important;border-color:#78904a!important}
+
+/* Selected segment editing controls */
+.segment-edit-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+.segment-edit-controls button{min-width:0;min-height:31px;padding:6px 9px;border:1px solid #3b4650;border-radius:5px;background:#202830;color:#dce3e8;font:inherit;font-size:10px;cursor:pointer}
+.segment-edit-controls button:hover{border-color:#a9c75e;color:#d8f36a;background:#283122}
+.segment-edit-controls .segment-style-button{border-color:#596b35;color:#d8f36a}
