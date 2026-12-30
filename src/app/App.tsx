@@ -265,7 +265,6 @@ export default function App() {
     for (let segment = 1; segment < candidates.length; segment++) {
       const nextCosts: number[] = []
       const previousParents: number[] = []
-      const currentFrom = route.stations[segment], currentTo = route.stations[segment + 1]
       const previousFrom = route.stations[segment - 1], previousTo = route.stations[segment]
       const startsNewSession = !!route.segmentRouteBreaks?.[segmentKey(previousFrom, previousTo, segment - 1)]
       candidates[segment].forEach((candidate, candidateIndex) => {
