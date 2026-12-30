@@ -48,6 +48,7 @@ export default function App() {
   const [activeLineId, setActiveLineId] = useState<string | null>(null)
   const [pantoneCode, setPantoneCode] = useState('')
   const [zoom, setZoom] = useState(1)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [snap, setSnap] = useState(true)
   const [project, setProject] = useState<Project>(() => {
     try {
@@ -91,6 +92,7 @@ export default function App() {
     previousProject.current = project
   }, [project])
   useEffect(() => { localStorage.setItem('metrolab-language', language); document.documentElement.lang = language; document.title = t('appTitle') }, [language])
+  useEffect(() => { const sync = () => setIsFullscreen(document.fullscreenElement === viewportRef.current); document.addEventListener('fullscreenchange', sync); return () => document.removeEventListener('fullscreenchange', sync) }, [])
   useEffect(() => { if (project.name === 'Untitled Network' || Object.values(translations).some(locale => locale.untitled === project.name)) setProject(v => ({ ...v, name: t('untitled') })) }, [language])
   useEffect(() => { if (!project.lines.some(l => l.id === activeLineId)) setActiveLineId(project.lines[0]?.id ?? null) }, [project.lines, activeLineId])
   useEffect(() => { const onKeyDown = (e: KeyboardEvent) => {
@@ -250,6 +252,7 @@ export default function App() {
   const segmentLine = selectedSegment ? project.lines.find(l => l.id === selectedSegment.lineId) : undefined
   const segmentInfrastructure = selectedSegment && segmentLine ? (segmentLine.segmentInfrastructure?.[segmentKey(selectedSegment.from, selectedSegment.to)] || segmentLine.infrastructure || 'underground') : 'underground'
   const getStation = (id: string) => project.stations.find(s => s.id === id)
+  const toggleCanvasFullscreen = async () => { if (!viewportRef.current) return; try { if (document.fullscreenElement === viewportRef.current) await document.exitFullscreen(); else await viewportRef.current.requestFullscreen() } catch { /* Fullscreen may be unavailable in embedded contexts. */ } }
   const fitCanvas = () => {
     if (!project.stations.length || !viewportRef.current) { setPan({ x: 0, y: 0 }); setZoom(1); return }
     const xs = project.stations.map(s => s.x), ys = project.stations.map(s => s.y)
@@ -262,7 +265,7 @@ export default function App() {
     <main className="studio">
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><Route size={19} strokeWidth={2.4} /></div><span>METRO<span className="brand-light">LAB</span></span><span className="version">STUDIO</span></div>
-        <div className="project-name">{project.name} <span className="saved-dot" title={t("autoSavedTitle")} /></div>
+        <div className="project-name"><input aria-label="Project name" value={project.name} onChange={e => setProject(v => ({ ...v, name: e.target.value }))} onFocus={e => e.currentTarget.select()} spellCheck={false} /><span className="saved-dot" title={t("autoSavedTitle")} /></div>
         <div className="top-actions">
           <button className="icon-button" title={t('importProject')} onClick={() => fileRef.current?.click()}><FolderOpen size={16} /></button>
           <button className="icon-button" title={t('exportProjectJson')} onClick={exportProject}><Save size={16} /></button>
@@ -311,7 +314,7 @@ export default function App() {
             <div className="breadcrumb"><span>{t('workspace')}</span><span className="crumb-slash">/</span><strong>{project.name}</strong></div>
             <div className="canvas-tools">
               <button className="icon-button small" title={t('undo')} onClick={undoProject} disabled={undoStack.current.length === 0}><Undo2 size={15} /></button><button className="icon-button small" title={t('redo')} onClick={redoProject} disabled={redoStack.current.length === 0}><Redo2 size={15} /></button><span className="top-divider" />
-              <button className="icon-button small" onClick={() => setZoom(z => Math.max(.25, z - .1))} title={t('zoomOut')}><ZoomOut size={15} /></button><button className="zoom-value" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button><button className="icon-button small" onClick={() => setZoom(z => Math.min(3, z + .1))} title={t('zoomIn')}><ZoomIn size={15} /></button><button className="icon-button small" onClick={fitCanvas} title={t('fitCanvas')}><Maximize2 size={15} /></button>
+              <button className="icon-button small" onClick={() => setZoom(z => Math.max(.25, z - .1))} title={t('zoomOut')}><ZoomOut size={15} /></button><button className="zoom-value" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button><button className="icon-button small" onClick={() => setZoom(z => Math.min(3, z + .1))} title={t('zoomIn')}><ZoomIn size={15} /></button><button className="icon-button small" onClick={toggleCanvasFullscreen} title={isFullscreen ? 'Exit canvas fullscreen (Esc)' : 'Canvas fullscreen'}>{isFullscreen ? <Minus size={15} /> : <Maximize2 size={15} />}</button>
             </div>
           </div>
           <div ref={viewportRef} className={`canvas-viewport tool-${activeTool}`} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
@@ -330,8 +333,8 @@ export default function App() {
                   const chosen = selectedSegment?.lineId === l.id && selectedSegment.from === fromId && selectedSegment.to === toId
                   return <g key={l.id + key} className="line-object">
                     <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setSelectedSegment({ lineId: l.id, from: fromId, to: toId }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
-                    {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" opacity=".55" pointerEvents="none" />}
-                    {visibleLayers.infrastructure && infra === 'elevated' && <><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 -5)" opacity=".9" pointerEvents="none" /><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 5)" opacity=".9" pointerEvents="none" /></>}
+                    {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
+                    {visibleLayers.infrastructure && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={chosen ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
                 }))}
