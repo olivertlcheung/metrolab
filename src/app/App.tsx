@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   MousePointer2, Hand, Undo2, Redo2, ZoomIn, ZoomOut,
-  Maximize2, Magnet, Layers3, FolderOpen, Save, ChevronDown, Plus,
+  Maximize2, Minimize2, PanelLeft, PanelRight, Magnet, Layers3, FolderOpen, Save, ChevronDown, Plus,
   Minus, Activity, Route, SlidersHorizontal, Trash2, Download
 } from 'lucide-react'
 
@@ -49,6 +49,8 @@ export default function App() {
   const [pantoneCode, setPantoneCode] = useState('')
   const [zoom, setZoom] = useState(1)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [fullscreenLinesOpen, setFullscreenLinesOpen] = useState(false)
+  const [fullscreenInspectorOpen, setFullscreenInspectorOpen] = useState(false)
   const [snap, setSnap] = useState(true)
   const [project, setProject] = useState<Project>(() => {
     try {
@@ -373,6 +375,29 @@ export default function App() {
             </svg>
             {project.stations.length === 0 && <div className="empty-state"><p>{t('emptyHint')}</p></div>}
             {lineStart && <div className="canvas-toast">{t('finishLine')}</div>}
+            {isFullscreen && <>
+              <div className="fullscreen-left-panel">
+                <button className="fullscreen-panel-toggle" title={t('toggleLines')} onClick={() => setFullscreenLinesOpen(v => !v)}><PanelLeft size={17}/></button>
+                {fullscreenLinesOpen && <div className="fullscreen-panel-content">
+                  <div className="fullscreen-panel-title">{t('railwayLines')}</div>
+                  <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: numberedName('linePrefix', project.lines.length + 1), color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v, lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id) }}><Plus size={14}/>{t('newLine')}</button>
+                  {project.lines.map(item => <button key={item.id} className={`fullscreen-line-item ${activeLineId === item.id ? 'chosen' : ''}`} onClick={() => { setActiveLineId(item.id); setSelectedLine(item.id); setSelectedStation(null); setSelectedSegment(null) }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span></button>)}
+                </div>}
+              </div>
+              <div className="fullscreen-right-panel">
+                <button className="fullscreen-panel-toggle" title={t('inspector')} onClick={() => setFullscreenInspectorOpen(v => !v)}><SlidersHorizontal size={17}/></button>
+                {fullscreenInspectorOpen && <div className="fullscreen-panel-content fullscreen-inspector-content">
+                  <div className="fullscreen-panel-title">{t('inspector')}</div>
+                  <div className="inspector-tabs"><button className={inspectorTab === 'properties' ? 'selected' : ''} onClick={() => setInspectorTab('properties')}>{t('properties')}</button><button className={inspectorTab === 'layers' ? 'selected' : ''} onClick={() => setInspectorTab('layers')}>{t('layers')}</button></div>
+                  {inspectorTab === 'layers' ? ([['tracks',t('layerTracks')],['infrastructure',t('layerInfrastructure')],['stations',t('layerStations')],['labels',t('layerLabels')]] as const).map(([key,label]) => <label className="property-row" key={key}><span>{label}</span><input type="checkbox" checked={visibleLayers[key]} onChange={e => setVisibleLayers(v => ({...v,[key]:e.target.checked}))}/></label>) : station ? <><div className="field-label">{t('stationName')}</div><input className="property-input" value={station.name} onChange={e => updateStation(station.id,{name:e.target.value})}/><div className="property-row"><span>{t('positionX')}</span><strong>{Math.round(station.x)}</strong></div><div className="property-row"><span>{t('positionY')}</span><strong>{Math.round(station.y)}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13}/>{t('deleteStation')}</button></> : selectedSegment && segmentLine ? <><div className="property-row"><span>{t('railwayLine')}</span><strong>{segmentLine.name}</strong></div><div className="property-row"><span>{t('station')}</span><strong>{getStation(selectedSegment.from)?.name} → {getStation(selectedSegment.to)?.name}</strong></div><div className="infrastructure-options">{(['underground','ground','elevated'] as const).map(kind => <button key={kind} className={segmentInfrastructure === kind ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id,selectedSegment.from,selectedSegment.to,kind,selectedSegment.index)}>{t(kind)}</button>)}</div></> : line ? <><div className="field-label">{t('lineName')}</div><input className="property-input" value={line.name} onChange={e => updateLine(line.id,{name:e.target.value})}/><div className="property-row"><span>{t('connectedStations')}</span><strong>{line.stations.length}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13}/>{t('deleteLine')}</button></> : <p className="drawer-help">{t('selectToInspect')}</p>}
+                </div>}
+              </div>
+              <div className="fullscreen-tool-stack">
+                <button className={`fullscreen-tool-button ${activeTool === 'select' ? 'active' : ''}`} title={t('selectCreate')} onClick={() => {setActiveTool('select');setLineStart(null)}}><MousePointer2 size={18}/></button>
+                <button className={`fullscreen-tool-button ${activeTool === 'pan' ? 'active' : ''}`} title={t('panCanvas')} onClick={() => {setActiveTool('pan');setLineStart(null)}}><Hand size={18}/></button>
+                <button className="fullscreen-tool-button fullscreen-exit" title="Exit fullscreen (Esc)" onClick={toggleCanvasFullscreen}><Minimize2 size={18}/></button>
+              </div>
+            </>}
             <div className="canvas-coordinates">X: {Math.round(cursor.x)} &nbsp; Y: {Math.round(cursor.y)}</div>
           </div>
           <footer className="statusbar"><div><span className="status-indicator" /> {t('ready')} <span className="status-divider">·</span> {t('autosaved')}</div><div className="status-right"><span>{t('octilinear')}</span><span className="status-divider">·</span><span>{t('snap')} {snap ? t('on') : t('off')}</span><span className="status-divider">·</span><span>{Math.round(zoom * 100)}% {t('vector')}</span></div></footer>
