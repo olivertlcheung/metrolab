@@ -54,7 +54,7 @@ export default function App() {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as Project | null
       if (!saved) return defaultProject
       const maxExisting = saved.stations.reduce((max, station) => {
-        const match = station.name.match(/(?:Station|站点|車站|车站|駅|역|Estación|Station)\\s+(\\d+)$/i)
+        const match = station.name.match(/(?:Station|站点|車站|车站|駅|역|Estación|Station)\s+(\d+)$/i)
         return match ? Math.max(max, Number(match[1])) : max
       }, 0)
       return { ...saved, nextStationNumber: Math.max(saved.nextStationNumber || 1, maxExisting + 1) }
