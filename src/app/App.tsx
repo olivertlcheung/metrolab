@@ -157,6 +157,7 @@ export default function App() {
       updateStation(selectedStation, { x: (project.stations.find(s => s.id === selectedStation)?.x || 0) + delta[0], y: (project.stations.find(s => s.id === selectedStation)?.y || 0) + delta[1] })
       return
     }
+    if (!editing && e.code === 'Space') { e.preventDefault(); setContinuousDrawing(v => { const next = !v; setLineStart(null); setNewDrawingSession(next); return next }); return }
     if (!editing && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); deleteSelection() }
   }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, selectedSegment, multiSegments, project, snap])
 
@@ -217,7 +218,8 @@ export default function App() {
     const station: Station = { id: crypto.randomUUID(), x: point.x, y: point.y, name: numberedName('stationPrefix', stationNumber) }
     setProject(v => ({ ...v, nextStationNumber: stationNumber + 1, stations: [...v.stations, station] }))
     if (continuousDrawing && lineStart) { appendStationSegment(lineStart, station.id, newDrawingSession); setNewDrawingSession(false) }
-    setLineStart(continuousDrawing ? station.id : null)
+    else if (!continuousDrawing) { setContinuousDrawing(true); setNewDrawingSession(true) }
+    setLineStart(station.id)
     setSelectedStation(station.id); setSelectedSegment(null); setInspectorTab('properties')
   }
 
@@ -293,7 +295,11 @@ export default function App() {
     return result
   }
   const handleStationClick = (id: string) => {
-    if (!continuousDrawing) { setLineStart(null); setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties'); return }
+    if (!continuousDrawing) {
+      // The first station click after pausing resumes drawing and establishes a fresh origin.
+      setContinuousDrawing(true); setLineStart(id); setNewDrawingSession(true)
+      setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties'); return
+    }
     if (!lineStart) { setLineStart(id); setNewDrawingSession(true); setSelectedStation(id); setSelectedSegment(null); setInspectorTab('properties'); return }
     if (lineStart !== id) { appendStationSegment(lineStart, id, newDrawingSession); setNewDrawingSession(false) }
     setLineStart(id); setSelectedStation(id); setSelectedSegment(null); setInspectorTab('properties')
@@ -420,6 +426,8 @@ export default function App() {
             const segmentInfrastructure: Record<string, Infrastructure> = {}
             const segmentStyles: Record<string, SegmentStyle> = {}
             const segmentReversed: Record<string, boolean> = {}
+            const segmentRouteBreaks: Record<string, boolean> = {}
+            const segmentRouteStarts: Record<string, boolean> = {}
             stations.slice(1).forEach((to, localIndex) => {
               const originalIndex = originalStart + localIndex
               const from = target.stations[originalIndex]
@@ -428,11 +436,15 @@ export default function App() {
               const infra = target.segmentInfrastructure?.[oldKey]
               const style = target.segmentStyles?.[oldKey]
               const reversed = target.segmentReversed?.[oldKey]
+              const routeBreak = target.segmentRouteBreaks?.[oldKey]
+              const routeStart = target.segmentRouteStarts?.[oldKey]
               if (infra) segmentInfrastructure[newKey] = infra
               if (style) segmentStyles[newKey] = style
               if (reversed) segmentReversed[newKey] = true
+              if (routeBreak) segmentRouteBreaks[newKey] = true
+              if (routeStart) segmentRouteStarts[newKey] = true
             })
-            return { ...target, id, name, stations, segmentInfrastructure, segmentStyles, segmentReversed }
+            return { ...target, id, name, stations, segmentInfrastructure, segmentStyles, segmentReversed, segmentRouteBreaks, segmentRouteStarts }
           }
           const left = target.stations.slice(0, index + 1)
           const right = target.stations.slice(index + 1)
