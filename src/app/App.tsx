@@ -665,12 +665,6 @@ export default function App() {
                     {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth={laneLines.length === 1 ? trackWidth+6 : trackWidth+2} strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
                     {visibleLayers.infrastructure && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth={laneLines.length === 1 ? trackWidth+6 : trackWidth+2} strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={trackWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={inService ? undefined : '7 6'} pointerEvents="none" />}
-                    <g className="service-toggle" transform={`translate(${controlX} ${controlY})`} role="button" tabIndex={0} aria-label="投入运营" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleSegmentService(l.id, fromId, toId, index) }}>
-                      <rect x="-4" y="-10" width="68" height="19" rx="8" fill="#171c22" stroke="#59636e" strokeWidth="1" />
-                      <text x="1" y="3" fill="#dce2e7" fontSize="8" pointerEvents="none">投入运营</text>
-                      <rect x="43" y="-5" width="19" height="10" rx="5" fill={inService ? '#a9d84b' : '#59636e'} />
-                      <circle cx={inService ? 57 : 48} cy="0" r="3.5" fill="#fff" />
-                    </g>
                   </g>
                 })})}
                 {visibleLayers.stations && project.stations.map(s => {
@@ -681,12 +675,6 @@ export default function App() {
                     {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill={inService ? '#f4f5f0' : 'none'} stroke="#0b0e11" strokeWidth="3.5" strokeDasharray={inService ? undefined : '4 3'} />}
                     {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill={inService ? '#f4f5f0' : 'none'} stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" strokeDasharray={inService ? undefined : '3 2'} />}
                     {visibleLayers.labels && <text x={s.x} y={s.y - (isInterchange ? 19 : 16)} textAnchor="middle" fill="#dfe4e7" fontSize={stationFontSize} fontFamily={fontFamily} pointerEvents="none">{s.name}</text>}
-                    <g className="service-toggle" transform={`translate(${s.x + 16} ${s.y - 13})`} role="button" tabIndex={0} aria-label="投入运营" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleStationService(s.id) }}>
-                      <rect x="-4" y="-10" width="68" height="19" rx="8" fill="#171c22" stroke="#59636e" strokeWidth="1" />
-                      <text x="1" y="3" fill="#dce2e7" fontSize="8" pointerEvents="none">投入运营</text>
-                      <rect x="43" y="-5" width="19" height="10" rx="5" fill={inService ? '#a9d84b' : '#59636e'} />
-                      <circle cx={inService ? 57 : 48} cy="0" r="3.5" fill="#fff" />
-                    </g>
                   </g>
                 })}
               </g>
@@ -745,11 +733,13 @@ export default function App() {
               <div className="section-heading"><span>{t('station')}</span><span className="muted-tag">{t('selected')}</span></div>
               <label className="field-label">{t('stationName')}</label><input className="property-input" value={station.name} onChange={e => updateStation(station.id, { name: e.target.value })} />
               <div className="property-row"><span>{t('positionX')}</span><strong>{Math.round(station.x)}</strong></div><div className="property-row"><span>{t('positionY')}</span><strong>{Math.round(station.y)}</strong></div>
+              <label className="property-row"><span>投入运营</span><input type="checkbox" checked={station.inService !== false} onChange={() => toggleStationService(station.id)} /></label>
               <button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> {t('deleteStation')}</button>
             </> : selectedSegment && segmentLine ? <>
               <div className="section-heading"><span>{t('infrastructure')}</span><span className="muted-tag">{t('selected')}</span></div>
               <div className="property-row"><span>{t('railwayLine')}</span><strong>{segmentLine.name}</strong></div>
               <div className="property-row"><span>{t('station')}</span><strong>{getStation(selectedSegment.from)?.name} → {getStation(selectedSegment.to)?.name}</strong></div>
+              <label className="property-row"><span>投入运营</span><input type="checkbox" checked={segmentLine.segmentInService?.[selectedSegmentKey] !== false} onChange={() => toggleSegmentService(segmentLine.id, selectedSegment.from, selectedSegment.to, selectedSegment.index ?? 0)} /></label>
               <label className="field-label field-gap">{t('infrastructure')}</label><div className="infrastructure-options">
                 <button className={segmentInfrastructure === 'underground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'underground', selectedSegment.index)}>{t('underground')}</button>
                 <button className={segmentInfrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'ground', selectedSegment.index)}>{t('ground')}</button>
