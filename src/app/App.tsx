@@ -11,16 +11,36 @@ type RailwayLine = { id: string; name: string; color: string; stations: string[]
 type Project = { name: string; stations: Station[]; lines: RailwayLine[] }
 type Point = { x: number; y: number }
 
+type Language = 'en' | 'zh-CN' | 'zh-TW' | 'fr' | 'ja' | 'ko' | 'es'
+const languageOptions: { code: Language; label: string }[] = [
+  { code: 'en', label: 'English' }, { code: 'zh-CN', label: '简体中文' }, { code: 'zh-TW', label: '繁體中文' },
+  { code: 'fr', label: 'Français' }, { code: 'ja', label: '日本語' }, { code: 'ko', label: '한국어' }, { code: 'es', label: 'Español' },
+]
+const translations: Record<Language, Record<string, string>> = {
+en: {tools:'TOOLS',language:'LANGUAGE',selectCreate:'Select / Create',panCanvas:'Pan canvas',delete:'Delete',deleteSelected:'Delete selected object',snapGrid:'Snap to grid',toggleSnap:'Toggle snapping',exportJson:'Export JSON',importProject:'Import project',exportProjectJson:'Export project JSON',exportSvg:'Export SVG',fitView:'Fit view',newProject:'New project',confirmNew:'Create a new project? Your current project is saved locally.',toggleLines:'Toggle railway lines',collapse:'Collapse',lines:'Lines',railwayLines:'RAILWAY LINES',newLine:'New line',lineColor:'LINE COLOR',customColor:'Custom color · HEX / RGB',hexColor:'Hex color',pantone:'Pantone reference (optional)',pantonePlaceholder:'e.g. PANTONE 186 C',pantoneHelp:'Each line has its own color. Choose a swatch or enter HEX / RGB. Pantone numbers are notes only and are not converted to official color values.',workspace:'WORKSPACE',undo:'Undo (coming soon)',redo:'Redo (coming soon)',zoomOut:'Zoom out',zoomIn:'Zoom in',fitCanvas:'Fit canvas',emptyHint:'Click the canvas to create a station and automatically connect it to the active line.',finishLine:'Click stations to extend the line; press Esc to finish.',ready:'READY',autosaved:'AUTO-SAVED LOCALLY',octilinear:'OCTILINEAR READY',snap:'SNAP',on:'ON',off:'OFF',vector:'VECTOR',inspector:'INSPECTOR',properties:'Properties',layers:'Layers',station:'STATION',selected:'SELECTED',stationName:'Station name',positionX:'Position X',positionY:'Position Y',deleteStation:'Delete station',railwayLine:'RAILWAY LINE',lineName:'Line name',lineColorLabel:'Line color',infrastructure:'Infrastructure',underground:'Underground',ground:'Ground',elevated:'Elevated',connectedStations:'Connected stations',deleteLine:'Delete line',selection:'SELECTION',nothingSelected:'Nothing selected',selectToInspect:'Select a station or railway segment on the canvas to inspect its properties.',document:'DOCUMENT',name:'Name',geometry:'Geometry',octilinearReady:'Octilinear-ready',canvas:'Canvas',infinite:'Infinite',network:'NETWORK',active:'ACTIVE',empty:'EMPTY',stations:'Stations',segments:'Segments',createLine:'Create railway line',documentStructure:'DOCUMENT STRUCTURE',invalidProject:'Unable to read this project file. Please make sure it is a MetroLab JSON file.',untitled:'Untitled Network'},
+'zh-CN': {tools:'工具',language:'语言',selectCreate:'选择 / 创建',panCanvas:'平移画布',delete:'删除',deleteSelected:'删除所选对象',snapGrid:'网格吸附',toggleSnap:'切换网格吸附',exportJson:'导出 JSON',importProject:'导入项目',exportProjectJson:'导出项目 JSON',exportSvg:'导出 SVG',fitView:'适应视图',newProject:'新建项目',confirmNew:'确定创建新项目吗？当前项目已保存在本机。',toggleLines:'切换线路面板',collapse:'收起',lines:'线路',railwayLines:'铁路线路',newLine:'新建线路',lineColor:'线路颜色',customColor:'自定义颜色 · HEX / RGB',hexColor:'HEX 颜色',pantone:'潘通色号（可选）',pantonePlaceholder:'例如 PANTONE 186 C',pantoneHelp:'每条线路对应一种颜色。可选择色块或输入 HEX / RGB。潘通编号目前仅作备注，不会自动转换为官方色值。',workspace:'工作区',undo:'撤销（即将推出）',redo:'重做（即将推出）',zoomOut:'缩小',zoomIn:'放大',fitCanvas:'适应画布',emptyHint:'点击画布即可创建站点，并自动连接到当前线路。',finishLine:'连续点击站点以延长线路；按 Esc 结束。',ready:'就绪',autosaved:'已自动保存在本机',octilinear:'八方向线路就绪',snap:'吸附',on:'开启',off:'关闭',vector:'矢量',inspector:'属性检查器',properties:'属性',layers:'图层',station:'站点',selected:'已选中',stationName:'站点名称',positionX:'X 坐标',positionY:'Y 坐标',deleteStation:'删除站点',railwayLine:'铁路线路',lineName:'线路名称',lineColorLabel:'线路颜色',infrastructure:'基础设施类型',underground:'地下',ground:'地面',elevated:'高架',connectedStations:'已连接站点',deleteLine:'删除线路',selection:'选择',nothingSelected:'未选择对象',selectToInspect:'在画布上选择站点或线路，以查看其属性。',document:'文档',name:'名称',geometry:'几何布局',octilinearReady:'八方向布局',canvas:'画布',infinite:'无限画布',network:'路网',active:'有内容',empty:'空',stations:'站点',segments:'区间',createLine:'创建铁路线路',documentStructure:'文档结构',invalidProject:'无法读取此项目文件。请确认它是 MetroLab JSON 文件。',untitled:'未命名路网'},
+'zh-TW': {tools:'工具',language:'語言',selectCreate:'選取 / 建立',panCanvas:'平移畫布',delete:'刪除',deleteSelected:'刪除所選物件',snapGrid:'格線吸附',toggleSnap:'切換格線吸附',exportJson:'匯出 JSON',importProject:'匯入專案',exportProjectJson:'匯出專案 JSON',exportSvg:'匯出 SVG',fitView:'符合視圖',newProject:'新增專案',confirmNew:'確定要建立新專案嗎？目前專案已儲存在本機。',toggleLines:'切換路線面板',collapse:'收合',lines:'路線',railwayLines:'鐵道路線',newLine:'新增路線',lineColor:'路線顏色',customColor:'自訂顏色 · HEX / RGB',hexColor:'HEX 色碼',pantone:'Pantone 色號（選填）',pantonePlaceholder:'例如 PANTONE 186 C',pantoneHelp:'每條路線各自使用一種顏色。可選擇色票或輸入 HEX / RGB。Pantone 編號目前僅作備註，不會自動轉換為官方色值。',workspace:'工作區',undo:'復原（即將推出）',redo:'重做（即將推出）',zoomOut:'縮小',zoomIn:'放大',fitCanvas:'符合畫布',emptyHint:'點擊畫布即可建立車站，並自動連接至目前路線。',finishLine:'連續點擊車站以延伸路線；按 Esc 結束。',ready:'就緒',autosaved:'已自動儲存於本機',octilinear:'八方向路線就緒',snap:'吸附',on:'開啟',off:'關閉',vector:'向量',inspector:'屬性檢查器',properties:'屬性',layers:'圖層',station:'車站',selected:'已選取',stationName:'車站名稱',positionX:'X 座標',positionY:'Y 座標',deleteStation:'刪除車站',railwayLine:'鐵道路線',lineName:'路線名稱',lineColorLabel:'路線顏色',infrastructure:'基礎設施類型',underground:'地下',ground:'地面',elevated:'高架',connectedStations:'已連接車站',deleteLine:'刪除路線',selection:'選取',nothingSelected:'尚未選取物件',selectToInspect:'在畫布上選取車站或路線，以檢視其屬性。',document:'文件',name:'名稱',geometry:'幾何配置',octilinearReady:'八方向配置',canvas:'畫布',infinite:'無限畫布',network:'路網',active:'使用中',empty:'空白',stations:'車站',segments:'路段',createLine:'建立鐵道路線',documentStructure:'文件結構',invalidProject:'無法讀取此專案檔案。請確認它是 MetroLab JSON 檔案。',untitled:'未命名路網'},
+fr: {tools:'OUTILS',language:'LANGUE',selectCreate:'Sélectionner / Créer',panCanvas:'Déplacer le canevas',delete:'Supprimer',deleteSelected:'Supprimer l’objet sélectionné',snapGrid:'Aligner sur la grille',toggleSnap:'Activer / désactiver l’alignement',exportJson:'Exporter JSON',importProject:'Importer un projet',exportProjectJson:'Exporter le projet JSON',exportSvg:'Exporter SVG',fitView:'Ajuster la vue',newProject:'Nouveau projet',confirmNew:'Créer un nouveau projet ? Le projet actuel est enregistré localement.',toggleLines:'Afficher les lignes',collapse:'Réduire',lines:'Lignes',railwayLines:'LIGNES FERROVIAIRES',newLine:'Nouvelle ligne',lineColor:'COULEUR DE LA LIGNE',customColor:'Couleur personnalisée · HEX / RGB',hexColor:'Couleur HEX',pantone:'Référence Pantone (facultatif)',pantonePlaceholder:'ex. PANTONE 186 C',pantoneHelp:'Chaque ligne possède sa couleur. Choisissez une nuance ou saisissez HEX / RGB. Les références Pantone sont uniquement des notes et ne sont pas converties.',workspace:'ESPACE DE TRAVAIL',undo:'Annuler (bientôt disponible)',redo:'Rétablir (bientôt disponible)',zoomOut:'Dézoomer',zoomIn:'Zoomer',fitCanvas:'Ajuster le canevas',emptyHint:'Cliquez sur le canevas pour créer une station et la relier automatiquement à la ligne active.',finishLine:'Cliquez sur les stations pour prolonger la ligne ; appuyez sur Échap pour terminer.',ready:'PRÊT',autosaved:'ENREGISTRÉ LOCALEMENT',octilinear:'TRACÉ OCTILIGNE PRÊT',snap:'GRILLE',on:'ACTIVÉ',off:'DÉSACTIVÉ',vector:'VECTORIEL',inspector:'INSPECTEUR',properties:'Propriétés',layers:'Calques',station:'STATION',selected:'SÉLECTIONNÉ',stationName:'Nom de la station',positionX:'Position X',positionY:'Position Y',deleteStation:'Supprimer la station',railwayLine:'LIGNE FERROVIAIRE',lineName:'Nom de la ligne',lineColorLabel:'Couleur de la ligne',infrastructure:'Infrastructure',underground:'Souterrain',ground:'Au sol',elevated:'Aérien',connectedStations:'Stations connectées',deleteLine:'Supprimer la ligne',selection:'SÉLECTION',nothingSelected:'Aucun élément sélectionné',selectToInspect:'Sélectionnez une station ou un segment sur le canevas pour afficher ses propriétés.',document:'DOCUMENT',name:'Nom',geometry:'Géométrie',octilinearReady:'Tracé octiligne',canvas:'Canevas',infinite:'Infini',network:'RÉSEAU',active:'ACTIF',empty:'VIDE',stations:'Stations',segments:'Segments',createLine:'Créer une ligne ferroviaire',documentStructure:'STRUCTURE DU DOCUMENT',invalidProject:'Impossible de lire ce fichier. Vérifiez qu’il s’agit d’un fichier JSON MetroLab.',untitled:'Réseau sans titre'},
+ja: {tools:'ツール',language:'言語',selectCreate:'選択 / 作成',panCanvas:'キャンバスを移動',delete:'削除',deleteSelected:'選択した項目を削除',snapGrid:'グリッドにスナップ',toggleSnap:'スナップ切替',exportJson:'JSONを書き出す',importProject:'プロジェクトを読み込む',exportProjectJson:'プロジェクトJSONを書き出す',exportSvg:'SVGを書き出す',fitView:'表示に合わせる',newProject:'新規プロジェクト',confirmNew:'新しいプロジェクトを作成しますか？現在のプロジェクトはローカルに保存されています。',toggleLines:'路線パネルを切り替え',collapse:'閉じる',lines:'路線',railwayLines:'鉄道路線',newLine:'新しい路線',lineColor:'路線の色',customColor:'カスタムカラー · HEX / RGB',hexColor:'HEXカラー',pantone:'Pantone参照（任意）',pantonePlaceholder:'例：PANTONE 186 C',pantoneHelp:'各路線に個別の色を設定できます。色見本またはHEX / RGBを入力してください。Pantone番号はメモとして保存され、公式色への変換は行いません。',workspace:'ワークスペース',undo:'元に戻す（近日対応）',redo:'やり直す（近日対応）',zoomOut:'縮小',zoomIn:'拡大',fitCanvas:'キャンバスに合わせる',emptyHint:'キャンバスをクリックすると駅が作成され、現在の路線に自動接続されます。',finishLine:'駅を続けてクリックして路線を延長します。Escキーで終了します。',ready:'準備完了',autosaved:'ローカルに自動保存済み',octilinear:'八方向ルート対応',snap:'スナップ',on:'オン',off:'オフ',vector:'ベクター',inspector:'インスペクター',properties:'プロパティ',layers:'レイヤー',station:'駅',selected:'選択中',stationName:'駅名',positionX:'X座標',positionY:'Y座標',deleteStation:'駅を削除',railwayLine:'鉄道路線',lineName:'路線名',lineColorLabel:'路線の色',infrastructure:'インフラ',underground:'地下',ground:'地上',elevated:'高架',connectedStations:'接続駅数',deleteLine:'路線を削除',selection:'選択',nothingSelected:'何も選択されていません',selectToInspect:'キャンバス上の駅または路線区間を選択すると、プロパティを確認できます。',document:'ドキュメント',name:'名前',geometry:'ジオメトリ',octilinearReady:'八方向レイアウト',canvas:'キャンバス',infinite:'無限',network:'ネットワーク',active:'有効',empty:'空',stations:'駅',segments:'区間',createLine:'鉄道路線を作成',documentStructure:'ドキュメント構造',invalidProject:'プロジェクトファイルを読み込めません。MetroLab JSONファイルか確認してください。',untitled:'名称未設定ネットワーク'},
+ko: {tools:'도구',language:'언어',selectCreate:'선택 / 만들기',panCanvas:'캔버스 이동',delete:'삭제',deleteSelected:'선택 항목 삭제',snapGrid:'격자에 맞춤',toggleSnap:'격자 맞춤 전환',exportJson:'JSON 내보내기',importProject:'프로젝트 가져오기',exportProjectJson:'프로젝트 JSON 내보내기',exportSvg:'SVG 내보내기',fitView:'화면에 맞춤',newProject:'새 프로젝트',confirmNew:'새 프로젝트를 만드시겠습니까? 현재 프로젝트는 로컬에 저장되어 있습니다.',toggleLines:'노선 패널 전환',collapse:'접기',lines:'노선',railwayLines:'철도 노선',newLine:'새 노선',lineColor:'노선 색상',customColor:'사용자 지정 색상 · HEX / RGB',hexColor:'HEX 색상',pantone:'Pantone 참조(선택)',pantonePlaceholder:'예: PANTONE 186 C',pantoneHelp:'각 노선은 고유한 색상을 사용합니다. 색상 견본을 선택하거나 HEX / RGB를 입력하세요. Pantone 번호는 메모로만 사용되며 공식 색상으로 변환되지 않습니다.',workspace:'작업 공간',undo:'실행 취소(준비 중)',redo:'다시 실행(준비 중)',zoomOut:'축소',zoomIn:'확대',fitCanvas:'캔버스에 맞춤',emptyHint:'캔버스를 클릭하면 역이 생성되고 현재 노선에 자동으로 연결됩니다.',finishLine:'역을 클릭해 노선을 연장하세요. Esc 키를 눌러 종료합니다.',ready:'준비 완료',autosaved:'로컬에 자동 저장됨',octilinear:'8방향 경로 준비',snap:'격자 맞춤',on:'켜짐',off:'꺼짐',vector:'벡터',inspector:'속성 패널',properties:'속성',layers:'레이어',station:'역',selected:'선택됨',stationName:'역 이름',positionX:'X 위치',positionY:'Y 위치',deleteStation:'역 삭제',railwayLine:'철도 노선',lineName:'노선 이름',lineColorLabel:'노선 색상',infrastructure:'인프라',underground:'지하',ground:'지상',elevated:'고가',connectedStations:'연결된 역',deleteLine:'노선 삭제',selection:'선택',nothingSelected:'선택된 항목 없음',selectToInspect:'캔버스에서 역 또는 노선 구간을 선택해 속성을 확인하세요.',document:'문서',name:'이름',geometry:'기하 구조',octilinearReady:'8방향 레이아웃',canvas:'캔버스',infinite:'무한',network:'네트워크',active:'활성',empty:'비어 있음',stations:'역',segments:'구간',createLine:'철도 노선 만들기',documentStructure:'문서 구조',invalidProject:'프로젝트 파일을 읽을 수 없습니다. MetroLab JSON 파일인지 확인하세요.',untitled:'제목 없는 네트워크'},
+es: {tools:'HERRAMIENTAS',language:'IDIOMA',selectCreate:'Seleccionar / Crear',panCanvas:'Mover el lienzo',delete:'Eliminar',deleteSelected:'Eliminar objeto seleccionado',snapGrid:'Ajustar a la cuadrícula',toggleSnap:'Alternar ajuste',exportJson:'Exportar JSON',importProject:'Importar proyecto',exportProjectJson:'Exportar proyecto JSON',exportSvg:'Exportar SVG',fitView:'Ajustar vista',newProject:'Nuevo proyecto',confirmNew:'¿Crear un proyecto nuevo? El proyecto actual está guardado localmente.',toggleLines:'Mostrar panel de líneas',collapse:'Contraer',lines:'Líneas',railwayLines:'LÍNEAS FERROVIARIAS',newLine:'Nueva línea',lineColor:'COLOR DE LÍNEA',customColor:'Color personalizado · HEX / RGB',hexColor:'Color HEX',pantone:'Referencia Pantone (opcional)',pantonePlaceholder:'p. ej., PANTONE 186 C',pantoneHelp:'Cada línea tiene su propio color. Elige una muestra o introduce HEX / RGB. Los códigos Pantone son solo notas y no se convierten a valores oficiales.',workspace:'ESPACIO DE TRABAJO',undo:'Deshacer (próximamente)',redo:'Rehacer (próximamente)',zoomOut:'Alejar',zoomIn:'Acercar',fitCanvas:'Ajustar lienzo',emptyHint:'Haz clic en el lienzo para crear una estación y conectarla automáticamente a la línea activa.',finishLine:'Haz clic en las estaciones para ampliar la línea; pulsa Esc para terminar.',ready:'LISTO',autosaved:'GUARDADO LOCALMENTE',octilinear:'TRAZADO OCTILINEAL LISTO',snap:'AJUSTE',on:'ACTIVADO',off:'DESACTIVADO',vector:'VECTORIAL',inspector:'INSPECTOR',properties:'Propiedades',layers:'Capas',station:'ESTACIÓN',selected:'SELECCIONADO',stationName:'Nombre de la estación',positionX:'Posición X',positionY:'Posición Y',deleteStation:'Eliminar estación',railwayLine:'LÍNEA FERROVIARIA',lineName:'Nombre de la línea',lineColorLabel:'Color de línea',infrastructure:'Infraestructura',underground:'Subterráneo',ground:'Superficie',elevated:'Elevado',connectedStations:'Estaciones conectadas',deleteLine:'Eliminar línea',selection:'SELECCIÓN',nothingSelected:'Nada seleccionado',selectToInspect:'Selecciona una estación o un tramo en el lienzo para ver sus propiedades.',document:'DOCUMENTO',name:'Nombre',geometry:'Geometría',octilinearReady:'Diseño octilineal',canvas:'Lienzo',infinite:'Infinito',network:'RED',active:'ACTIVA',empty:'VACÍA',stations:'Estaciones',segments:'Tramos',createLine:'Crear línea ferroviaria',documentStructure:'ESTRUCTURA DEL DOCUMENTO',invalidProject:'No se puede leer el archivo. Comprueba que sea un archivo JSON de MetroLab.',untitled:'Red sin título'}
+}
+
 const STORAGE_KEY = 'metrolab-project-v1'
 const defaultProject: Project = { name: 'Untitled Network', stations: [], lines: [] }
 const palette = ['#E53935','#D81B60','#8E24AA','#5E35B1','#3949AB','#1E88E5','#039BE5','#00ACC1','#00897B','#43A047','#7CB342','#C0CA33','#FDD835','#FFB300','#FB8C00','#F4511E','#6D4C41','#757575','#546E7A','#111111']
 
 const tools: { id: Tool; label: string; shortcut: string; icon: typeof MousePointer2 }[] = [
-  { id: 'select', label: 'Select / Create', shortcut: 'V', icon: MousePointer2 },
-  { id: 'pan', label: 'Pan canvas', shortcut: 'H', icon: Hand },
+  { id: 'select', label: 'selectCreate', shortcut: 'V', icon: MousePointer2 },
+  { id: 'pan', label: 'panCanvas', shortcut: 'H', icon: Hand },
 ]
 
 export default function App() {
+  const [language, setLanguage] = useState<Language>(() => {
+    const saved = localStorage.getItem('metrolab-language')
+    return languageOptions.some(option => option.code === saved) ? saved as Language : 'en'
+  })
+  const t = (key: string) => translations[language][key] ?? translations.en[key] ?? key
   const [activeTool, setActiveTool] = useState<Tool>('select')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [activeLineId, setActiveLineId] = useState<string | null>(null)
@@ -43,6 +63,7 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
+  useEffect(() => { localStorage.setItem('metrolab-language', language); document.documentElement.lang = language }, [language])
   useEffect(() => { if (!project.lines.some(l => l.id === activeLineId)) setActiveLineId(project.lines[0]?.id ?? null) }, [project.lines, activeLineId])
   useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null) } if ((e.key === 'Backspace' || e.key === 'Delete') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); deleteSelection() } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project])
 
@@ -154,7 +175,7 @@ export default function App() {
         const data = JSON.parse(String(reader.result)) as Project
         if (!Array.isArray(data.stations) || !Array.isArray(data.lines)) throw new Error('Invalid project')
         setProject(data); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1)
-      } catch { alert('无法读取此项目文件。请确认它是 MetroLab JSON 文件。') }
+      } catch { alert(t('invalidProject')) }
     }
     reader.readAsText(file)
   }
@@ -176,50 +197,54 @@ export default function App() {
         <div className="brand"><div className="brand-mark"><Route size={19} strokeWidth={2.4} /></div><span>METRO<span className="brand-light">LAB</span></span><span className="version">STUDIO</span></div>
         <div className="project-name">{project.name} <span className="saved-dot" title="Auto-saved locally" /></div>
         <div className="top-actions">
-          <button className="icon-button" title="Import project" onClick={() => fileRef.current?.click()}><FolderOpen size={16} /></button>
-          <button className="icon-button" title="Export project JSON" onClick={exportProject}><Save size={16} /></button>
+          <button className="icon-button" title={t('importProject')} onClick={() => fileRef.current?.click()}><FolderOpen size={16} /></button>
+          <button className="icon-button" title={t('exportProjectJson')} onClick={exportProject}><Save size={16} /></button>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => importProject(e.target.files?.[0])} />
           <span className="top-divider" />
-          <button className="text-button" onClick={exportSvg}>Export SVG</button>
-          <button className="text-button" onClick={fitCanvas}>Fit view</button>
-          <button className="publish-button" onClick={() => { if (confirm('创建新项目？当前项目已自动保存在本机。')) { setProject(defaultProject); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1) } }}><Plus size={15} /> New project</button>
+          <button className="text-button" onClick={exportSvg}>{t('exportSvg')}</button>
+          <button className="text-button" onClick={fitCanvas}>{t('fitView')}</button>
+          <button className="publish-button" onClick={() => { if (confirm(t('confirmNew'))) { setProject(defaultProject); setSelectedStation(null); setSelectedLine(null); setLineStart(null); setPan({ x: 0, y: 0 }); setZoom(1) } }}><Plus size={15} /> {t('newProject')}</button>
         </div>
       </header>
       <section className="workspace">
         <aside className="tool-rail">
-          <div className="rail-label">TOOLS</div>
-          {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${label} (${shortcut})`}><Icon size={19} /><span>{label}</span><kbd>{shortcut}</kbd></button>)}
+          <div className="rail-label">{t('tools')}</div>
+          <label className="language-label" htmlFor="metrolab-language">{t('language')}</label>
+          <select id="metrolab-language" className="language-select" value={language} onChange={e => setLanguage(e.target.value as Language)}>
+            {languageOptions.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
+          </select>
+          {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${t(label)} (${shortcut})`}><Icon size={19} /><span>{t(label)}</span><kbd>{shortcut}</kbd></button>)}
           <div className="rail-separator" />
-          <button className="tool-button" onClick={deleteSelection} title="Delete selected object"><Trash2 size={18} /><span>Delete</span><kbd>⌫</kbd></button>
+          <button className="tool-button" onClick={deleteSelection} title={t('deleteSelected')}><Trash2 size={18} /><span>{t('delete')}</span><kbd>⌫</kbd></button>
           <div className="rail-bottom">
-            <button className={`tool-button compact ${snap ? 'active-soft' : ''}`} onClick={() => setSnap(!snap)} title="Toggle snapping"><Magnet size={18} /><span>Snap to grid</span></button>
-            <button className="tool-button compact" onClick={exportProject}><Download size={18} /><span>Export JSON</span></button>
+            <button className={`tool-button compact ${snap ? 'active-soft' : ''}`} onClick={() => setSnap(!snap)} title={t('toggleSnap')}><Magnet size={18} /><span>{t('snapGrid')}</span></button>
+            <button className="tool-button compact" onClick={exportProject}><Download size={18} /><span>{t('exportJson')}</span></button>
           </div>
         </aside>
         <aside className={`line-drawer ${drawerOpen ? 'open' : 'closed'}`}>
-          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title="Toggle railway lines">{drawerOpen ? '收起' : '线路'} <ChevronDown size={13}/></button>
+          <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={t('toggleLines')}>{drawerOpen ? t('collapse') : t('lines')} <ChevronDown size={13}/></button>
           {drawerOpen && <div className="drawer-content">
-            <div className="drawer-title">RAILWAY LINES</div>
-            <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><Plus size={14}/> New line</button>
+            <div className="drawer-title">{t('railwayLines')}</div>
+            <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><Plus size={14}/> {t('newLine')}</button>
             <div className="drawer-line-list">{project.lines.map(item => <div key={item.id} className={`drawer-line ${activeLineId === item.id ? 'chosen' : ''}`}><button className="drawer-line-select" onClick={() => { setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span><small>{item.stations.length}</small></button></div>)}</div>
             {line && <div className="drawer-color-editor">
-              <label className="field-label">LINE COLOR · {line.name}</label>
+              <label className="field-label">{t('lineColor')} · {line.name}</label>
               <div className="recommended-colors">{palette.map(c => <button key={c} className={line.color.toLowerCase() === c.toLowerCase() ? 'chosen' : ''} style={{background:c}} title={c} onClick={() => updateLine(line.id,{color:c})}/>)}</div>
-              <label className="field-label">Custom color · HEX / RGB</label>
-              <div className="custom-color-row"><input type="color" value={line.color} onChange={e => updateLine(line.id,{color:e.target.value})}/><input value={line.color} aria-label="Hex color" onChange={e => /^#[0-9a-fA-F]{6}$/.test(e.target.value) && updateLine(line.id,{color:e.target.value})}/></div>
+              <label className="field-label">{t('customColor')}</label>
+              <div className="custom-color-row"><input type="color" value={line.color} onChange={e => updateLine(line.id,{color:e.target.value})}/><input value={line.color} aria-label={t('hexColor')} onChange={e => /^#[0-9a-fA-F]{6}$/.test(e.target.value) && updateLine(line.id,{color:e.target.value})}/></div>
               <div className="rgb-controls">{[0,1,2].map((channel) => <label key={channel}>{['R','G','B'][channel]}<input type="number" min="0" max="255" value={parseInt(line.color.slice(1+channel*2,3+channel*2),16) || 0} onChange={e => { const values=[0,1,2].map(i=>parseInt(line.color.slice(1+i*2,3+i*2),16)||0); values[channel]=Math.max(0,Math.min(255,Number(e.target.value)||0)); updateLine(line.id,{color:'#'+values.map(v=>v.toString(16).padStart(2,'0')).join('')}) }}/></label>)}</div>
-              <label className="field-label">Pantone reference (optional)</label>
-              <input className="property-input" placeholder="e.g. PANTONE 186 C" value={pantoneCode} onChange={e => setPantoneCode(e.target.value)}/>
-              <p className="drawer-help">线路与颜色一一对应。可用色块取色器或输入 HEX / RGB。Pantone 编号目前作为备注，不自动换算官方色值。</p>
+              <label className="field-label">{t('pantone')}</label>
+              <input className="property-input" placeholder={t('pantonePlaceholder')} value={pantoneCode} onChange={e => setPantoneCode(e.target.value)}/>
+              <p className="drawer-help">{t('pantoneHelp')}</p>
             </div>}
           </div>}
         </aside>
         <section className="canvas-area">
           <div className="canvas-toolbar">
-            <div className="breadcrumb"><span>WORKSPACE</span><span className="crumb-slash">/</span><strong>{project.name}</strong></div>
+            <div className="breadcrumb"><span>{t('workspace')}</span><span className="crumb-slash">/</span><strong>{project.name}</strong></div>
             <div className="canvas-tools">
-              <button className="icon-button small" title="Undo (coming soon)" disabled><Undo2 size={15} /></button><button className="icon-button small" title="Redo (coming soon)" disabled><Redo2 size={15} /></button><span className="top-divider" />
-              <button className="icon-button small" onClick={() => setZoom(z => Math.max(.25, z - .1))} title="Zoom out"><ZoomOut size={15} /></button><button className="zoom-value" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button><button className="icon-button small" onClick={() => setZoom(z => Math.min(3, z + .1))} title="Zoom in"><ZoomIn size={15} /></button><button className="icon-button small" onClick={fitCanvas} title="Fit canvas"><Maximize2 size={15} /></button>
+              <button className="icon-button small" title={t('undo')} disabled><Undo2 size={15} /></button><button className="icon-button small" title={t('redo')} disabled><Redo2 size={15} /></button><span className="top-divider" />
+              <button className="icon-button small" onClick={() => setZoom(z => Math.max(.25, z - .1))} title={t('zoomOut')}><ZoomOut size={15} /></button><button className="zoom-value" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button><button className="icon-button small" onClick={() => setZoom(z => Math.min(3, z + .1))} title={t('zoomIn')}><ZoomIn size={15} /></button><button className="icon-button small" onClick={fitCanvas} title={t('fitCanvas')}><Maximize2 size={15} /></button>
             </div>
           </div>
           <div ref={viewportRef} className={`canvas-viewport tool-${activeTool}`} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
@@ -247,42 +272,42 @@ export default function App() {
                 </g>)}
               </g>
             </svg>
-            {project.stations.length === 0 && <div className="empty-state"><p>点击画布即可创建站点，并自动连接到当前线路。</p></div>}
-            {lineStart && <div className="canvas-toast">连续点击车站以延长线路；按 Esc 结束绘制。</div>}
+            {project.stations.length === 0 && <div className="empty-state"><p>{t('emptyHint')}</p></div>}
+            {lineStart && <div className="canvas-toast">{t('finishLine')}</div>}
             <div className="canvas-coordinates">X: {Math.round(cursor.x)} &nbsp; Y: {Math.round(cursor.y)}</div>
           </div>
-          <footer className="statusbar"><div><span className="status-indicator" /> READY <span className="status-divider">·</span> AUTO-SAVED LOCALLY</div><div className="status-right"><span>OCTILINEAR READY</span><span className="status-divider">·</span><span>SNAP {snap ? 'ON' : 'OFF'}</span><span className="status-divider">·</span><span>{Math.round(zoom * 100)}% VECTOR</span></div></footer>
+          <footer className="statusbar"><div><span className="status-indicator" /> {t('ready')} <span className="status-divider">·</span> {t('autosaved')}</div><div className="status-right"><span>{t('octilinear')}</span><span className="status-divider">·</span><span>{t('snap')} {snap ? t('on') : t('off')}</span><span className="status-divider">·</span><span>{Math.round(zoom * 100)}% {t('vector')}</span></div></footer>
         </section>
         <aside className="inspector">
-          <div className="inspector-heading"><div><SlidersHorizontal size={16} /><span>INSPECTOR</span></div><button className="icon-button small"><Minus size={15} /></button></div>
-          <div className="inspector-tabs"><button className="selected">Properties</button><button>Layers</button></div>
+          <div className="inspector-heading"><div><SlidersHorizontal size={16} /><span>{t('inspector')}</span></div><button className="icon-button small"><Minus size={15} /></button></div>
+          <div className="inspector-tabs"><button className="selected">{t('properties')}</button><button>{t('layers')}</button></div>
           <div className="inspector-content">
             {station ? <>
-              <div className="section-heading"><span>STATION</span><span className="muted-tag">SELECTED</span></div>
-              <label className="field-label">Station name</label><input className="property-input" value={station.name} onChange={e => updateStation(station.id, { name: e.target.value })} />
-              <div className="property-row"><span>Position X</span><strong>{Math.round(station.x)}</strong></div><div className="property-row"><span>Position Y</span><strong>{Math.round(station.y)}</strong></div>
-              <button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> Delete station</button>
+              <div className="section-heading"><span>{t('station')}</span><span className="muted-tag">{t('selected')}</span></div>
+              <label className="field-label">{t('stationName')}</label><input className="property-input" value={station.name} onChange={e => updateStation(station.id, { name: e.target.value })} />
+              <div className="property-row"><span>{t('positionX')}</span><strong>{Math.round(station.x)}</strong></div><div className="property-row"><span>{t('positionY')}</span><strong>{Math.round(station.y)}</strong></div>
+              <button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> {t('deleteStation')}</button>
             </> : line ? <>
-              <div className="section-heading"><span>RAILWAY LINE</span><span className="muted-tag">SELECTED</span></div>
-              <label className="field-label">Line name</label><input className="property-input" value={line.name} onChange={e => updateLine(line.id, { name: e.target.value })} />
-              <label className="field-label field-gap">Line color</label><div className="color-options">{palette.map(c => <button key={c} className={line.color === c ? 'chosen' : ''} style={{ background: c }} onClick={() => updateLine(line.id, { color: c })} aria-label={c} />)}</div>
-              <label className="field-label field-gap">Infrastructure</label><div className="infrastructure-options">
-                <button className={(line.infrastructure || 'underground') === 'underground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'underground' })}>Underground</button>
-                <button className={line.infrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'ground' })}>Ground</button>
-                <button className={line.infrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'elevated' })}>Elevated</button>
+              <div className="section-heading"><span>{t('railwayLine')}</span><span className="muted-tag">{t('selected')}</span></div>
+              <label className="field-label">{t('lineName')}</label><input className="property-input" value={line.name} onChange={e => updateLine(line.id, { name: e.target.value })} />
+              <label className="field-label field-gap">{t('lineColorLabel')}</label><div className="color-options">{palette.map(c => <button key={c} className={line.color === c ? 'chosen' : ''} style={{ background: c }} onClick={() => updateLine(line.id, { color: c })} aria-label={c} />)}</div>
+              <label className="field-label field-gap">{t('infrastructure')}</label><div className="infrastructure-options">
+                <button className={(line.infrastructure || 'underground') === 'underground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'underground' })}>{t('underground')}</button>
+                <button className={line.infrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'ground' })}>{t('ground')}</button>
+                <button className={line.infrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'elevated' })}>{t('elevated')}</button>
               </div>
-              <div className="property-row"><span>Connected stations</span><strong>{line.stations.length}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> Delete line</button>
+              <div className="property-row"><span>{t('connectedStations')}</span><strong>{line.stations.length}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> {t('deleteLine')}</button>
             </> : <>
-              <div className="section-heading"><span>SELECTION</span><span className="muted-tag">0 ITEMS</span></div>
-              <div className="selection-card"><div className="selection-symbol"><MousePointer2 size={17} /></div><div><strong>Nothing selected</strong><p>Select a station or railway segment on the canvas to inspect its properties.</p></div></div>
+              <div className="section-heading"><span>{t('selection')}</span><span className="muted-tag">0 ITEMS</span></div>
+              <div className="selection-card"><div className="selection-symbol"><MousePointer2 size={17} /></div><div><strong>{t('nothingSelected')}</strong><p>{t('selectToInspect')}</p></div></div>
             </>}
-            <div className="inspector-rule" /><div className="section-heading"><span>DOCUMENT</span><Activity size={14} className="muted-icon" /></div>
-            <div className="property-row"><span>Name</span><strong>{project.name}</strong></div><div className="property-row"><span>Geometry</span><strong>Octilinear-ready</strong></div><div className="property-row"><span>Canvas</span><strong>Infinite</strong></div>
-            <div className="inspector-rule" /><div className="section-heading"><span>NETWORK</span><span className="muted-tag">{project.stations.length ? 'ACTIVE' : 'EMPTY'}</span></div>
-            <div className="network-stats"><div><strong>{project.stations.length}</strong><span>Stations</span></div><div><strong>{project.lines.length}</strong><span>Lines</span></div><div><strong>{project.lines.reduce((n, l) => n + Math.max(0, l.stations.length - 1), 0)}</strong><span>Segments</span></div></div>
-            <button className="add-line-button" onClick={() => { const item: RailwayLine = {id:crypto.randomUUID(),name:`Line ${project.lines.length+1}`,color:palette[project.lines.length%palette.length],stations:[]}; setProject(v=>({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setActiveLineId(item.id); setSelectedStation(null); setDrawerOpen(true) }}><Plus size={14} /> Create railway line</button>
+            <div className="inspector-rule" /><div className="section-heading"><span>{t('document')}</span><Activity size={14} className="muted-icon" /></div>
+            <div className="property-row"><span>{t('name')}</span><strong>{project.name}</strong></div><div className="property-row"><span>{t('geometry')}</span><strong>{t('octilinearReady')}</strong></div><div className="property-row"><span>{t('canvas')}</span><strong>{t('infinite')}</strong></div>
+            <div className="inspector-rule" /><div className="section-heading"><span>{t('network')}</span><span className="muted-tag">{project.stations.length ? t('active') : t('empty')}</span></div>
+            <div className="network-stats"><div><strong>{project.stations.length}</strong><span>{t('stations')}</span></div><div><strong>{project.lines.length}</strong><span>{t('lines')}</span></div><div><strong>{project.lines.reduce((n, l) => n + Math.max(0, l.stations.length - 1), 0)}</strong><span>{t('segments')}</span></div></div>
+            <button className="add-line-button" onClick={() => { const item: RailwayLine = {id:crypto.randomUUID(),name:`Line ${project.lines.length+1}`,color:palette[project.lines.length%palette.length],stations:[]}; setProject(v=>({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setActiveLineId(item.id); setSelectedStation(null); setDrawerOpen(true) }}><Plus size={14} /> {t('createLine')}</button>
           </div>
-          <div className="inspector-footer"><Layers3 size={14} /><span>DOCUMENT STRUCTURE</span><ChevronDown size={14} /></div>
+          <div className="inspector-footer"><Layers3 size={14} /><span>{t('documentStructure')}</span><ChevronDown size={14} /></div>
         </aside>
       </section>
     </main>
