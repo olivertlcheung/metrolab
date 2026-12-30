@@ -9,7 +9,7 @@ type Tool = 'select' | 'pan'
 type Station = { id: string; x: number; y: number; name: string }
 type Infrastructure = 'underground' | 'ground' | 'elevated'
 type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; infrastructure?: Infrastructure }
-type Project = { name: string; stations: Station[]; lines: RailwayLine[] }
+type Project = { name: string; stations: Station[]; lines: RailwayLine[]; nextStationNumber?: number }
 type Point = { x: number; y: number }
 
 type Language = 'en' | 'zh-CN' | 'zh-TW' | 'fr' | 'ja' | 'ko' | 'es'
@@ -50,9 +50,21 @@ export default function App() {
   const [zoom, setZoom] = useState(1)
   const [snap, setSnap] = useState(true)
   const [project, setProject] = useState<Project>(() => {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || defaultProject }
-    catch { return defaultProject }
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as Project | null
+      if (!saved) return defaultProject
+      const maxExisting = saved.stations.reduce((max, station) => {
+        const match = station.name.match(/(?:Station|站点|車站|车站|駅|역|Estación|Station)\\s+(\\d+)$/i)
+        return match ? Math.max(max, Number(match[1])) : max
+      }, 0)
+      return { ...saved, nextStationNumber: Math.max(saved.nextStationNumber || 1, maxExisting + 1) }
+    } catch { return defaultProject }
   })
+  const undoStack = useRef<Project[]>([])
+  const redoStack = useRef<Project[]>([])
+  const previousProject = useRef<Project | null>(null)
+  const skipHistory = useRef(false)
+  const [, refreshHistory] = useState(0)
   const [selectedStation, setSelectedStation] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [selectedSegment, setSelectedSegment] = useState<{ lineId: string; from: string; to: string } | null>(null)
@@ -67,11 +79,38 @@ export default function App() {
   const svgRef = useRef<SVGSVGElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(project)) }, [project])
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
+    if (skipHistory.current) { skipHistory.current = false; previousProject.current = project; refreshHistory(v => v + 1); return }
+    if (previousProject.current && previousProject.current !== project) {
+      undoStack.current.push(previousProject.current)
+      if (undoStack.current.length > 100) undoStack.current.shift()
+      redoStack.current = []
+      refreshHistory(v => v + 1)
+    }
+    previousProject.current = project
+  }, [project])
   useEffect(() => { localStorage.setItem('metrolab-language', language); document.documentElement.lang = language; document.title = t('appTitle') }, [language])
   useEffect(() => { if (project.name === 'Untitled Network' || Object.values(translations).some(locale => locale.untitled === project.name)) setProject(v => ({ ...v, name: t('untitled') })) }, [language])
   useEffect(() => { if (!project.lines.some(l => l.id === activeLineId)) setActiveLineId(project.lines[0]?.id ?? null) }, [project.lines, activeLineId])
-  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { setLineStart(null) } if ((e.key === 'Backspace' || e.key === 'Delete') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); deleteSelection() } }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project])
+  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => {
+    const editing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable
+    if (e.key === 'Escape') setLineStart(null)
+    if (!editing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      if (e.shiftKey) redoProject(); else undoProject()
+      return
+    }
+    if (!editing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redoProject(); return }
+    if (!editing && selectedStation && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+      e.preventDefault()
+      const step = snap ? 20 : (e.shiftKey ? 50 : 10)
+      const delta = e.key === 'ArrowLeft' ? [-step,0] : e.key === 'ArrowRight' ? [step,0] : e.key === 'ArrowUp' ? [0,-step] : [0,step]
+      updateStation(selectedStation, { x: (project.stations.find(s => s.id === selectedStation)?.x || 0) + delta[0], y: (project.stations.find(s => s.id === selectedStation)?.y || 0) + delta[1] })
+      return
+    }
+    if (!editing && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); deleteSelection() }
+  }; window.addEventListener('keydown', onKeyDown); return () => window.removeEventListener('keydown', onKeyDown) }, [selectedStation, selectedLine, project, snap])
 
   const worldPoint = (clientX: number, clientY: number): Point => {
     const rect = viewportRef.current!.getBoundingClientRect()
@@ -80,9 +119,26 @@ export default function App() {
   const snapPoint = (p: Point): Point => snap
     ? { x: Math.round(p.x / 20) * 20, y: Math.round(p.y / 20) * 20 } : p
 
+  const undoProject = () => {
+    const previous = undoStack.current.pop()
+    if (!previous) return
+    redoStack.current.push(project)
+    skipHistory.current = true
+    setProject(previous)
+    refreshHistory(v => v + 1)
+  }
+  const redoProject = () => {
+    const next = redoStack.current.pop()
+    if (!next) return
+    undoStack.current.push(project)
+    skipHistory.current = true
+    setProject(next)
+    refreshHistory(v => v + 1)
+  }
   const addStation = (p: Point) => {
     const point = snapPoint(p)
-    const station: Station = { id: crypto.randomUUID(), x: point.x, y: point.y, name: numberedName("stationPrefix", project.stations.length + 1) }
+    const stationNumber = project.nextStationNumber || 1
+    const station: Station = { id: crypto.randomUUID(), x: point.x, y: point.y, name: numberedName("stationPrefix", stationNumber) }
     let targetLineId = activeLineId
     let nextLines = project.lines
     if (!targetLineId || !project.lines.some(l => l.id === targetLineId)) {
@@ -92,7 +148,7 @@ export default function App() {
       setActiveLineId(created.id)
     }
     nextLines = nextLines.map(l => l.id === targetLineId ? { ...l, stations: [...l.stations, station.id] } : l)
-    setProject(v => ({ ...v, stations: [...v.stations, station], lines: nextLines }))
+    setProject(v => ({ ...v, nextStationNumber: stationNumber + 1, stations: [...v.stations, station], lines: nextLines }))
     setSelectedStation(station.id); setSelectedLine(targetLineId); setSelectedSegment(null); setInspectorTab('properties')
   }
 
@@ -100,9 +156,10 @@ export default function App() {
   const handleStationClick = (id: string) => {
     const active = project.lines.find(l => l.id === activeLineId)
     if (active && !active.stations.includes(id)) {
+      // Reuse the existing station ID so multiple lines share one true interchange node.
       updateLine(active.id, { stations: [...active.stations, id] })
     }
-    setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null)
+    setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setLineStart(null)
     setInspectorTab('properties')
   }
 
@@ -253,7 +310,7 @@ export default function App() {
           <div className="canvas-toolbar">
             <div className="breadcrumb"><span>{t('workspace')}</span><span className="crumb-slash">/</span><strong>{project.name}</strong></div>
             <div className="canvas-tools">
-              <button className="icon-button small" title={t('undo')} disabled><Undo2 size={15} /></button><button className="icon-button small" title={t('redo')} disabled><Redo2 size={15} /></button><span className="top-divider" />
+              <button className="icon-button small" title={t('undo')} onClick={undoProject} disabled={undoStack.current.length === 0}><Undo2 size={15} /></button><button className="icon-button small" title={t('redo')} onClick={redoProject} disabled={redoStack.current.length === 0}><Redo2 size={15} /></button><span className="top-divider" />
               <button className="icon-button small" onClick={() => setZoom(z => Math.max(.25, z - .1))} title={t('zoomOut')}><ZoomOut size={15} /></button><button className="zoom-value" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button><button className="icon-button small" onClick={() => setZoom(z => Math.min(3, z + .1))} title={t('zoomIn')}><ZoomIn size={15} /></button><button className="icon-button small" onClick={fitCanvas} title={t('fitCanvas')}><Maximize2 size={15} /></button>
             </div>
           </div>
