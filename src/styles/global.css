@@ -102,22 +102,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .selection-marquee{position:absolute;z-index:7;border:1px dashed #d8f36a;background:rgba(216,243,106,.10);pointer-events:none;box-shadow:0 0 0 1px rgba(11,14,17,.45)}
 .station-object.multi-selected-station circle{stroke:#d8f36a!important;stroke-width:3.5!important;filter:drop-shadow(0 0 4px rgba(216,243,106,.65))}
 
-/* Custom studio settings */
-.tool-rail{position:relative}
-.settings-popover{position:absolute;z-index:20;left:calc(100% - 2px);top:260px;width:252px;max-height:min(620px,calc(100vh - 300px));overflow:auto;padding:13px;border:1px solid #343d46;border-radius:7px;background:#14191f;box-shadow:0 14px 38px #0008}
-.settings-popover-heading{margin:1px 2px 12px;color:#e3e8ec;font-size:11px;font-weight:600}
-.settings-module{width:100%;height:34px;padding:0 9px;display:flex;align-items:center;justify-content:space-between;border:1px solid #343c44;border-radius:5px;background:#1b2128;color:#dce2e7;text-align:left;font-size:10px}
-.settings-module svg{transition:transform .15s}.settings-module.expanded svg{transform:rotate(180deg)}
-.settings-custom-content{padding:2px 2px 4px}
+
+/* Inline expanding settings section in the left tool rail */
+.settings-inline{padding:2px 5px 7px 8px;display:grid;gap:5px;animation:settings-reveal .16s ease-out}
+.settings-module{width:100%;min-height:34px;padding:0 9px;display:flex;align-items:center;justify-content:space-between;border:1px solid #343c44;border-radius:5px;background:#1b2128;color:#dce2e7;text-align:left;font-size:10px}
+.settings-module svg,.rail-chevron{transition:transform .15s}.settings-module.expanded svg,.rail-chevron.open{transform:rotate(180deg)}
+.settings-custom-content{padding:2px 3px 5px 4px;animation:settings-reveal .16s ease-out}
 .settings-range{display:flex;align-items:center;gap:9px}.settings-range input,.settings-slider{width:100%;accent-color:#d8f36a}.settings-range output{min-width:24px;color:#bfc8d0;font:10px 'DM Mono',monospace;text-align:right}
-.settings-select{width:100%;height:31px;padding:0 8px;border:1px solid #343c44;border-radius:5px;background:#1a2027;color:#e3e8ec;font-size:10px;outline:none}
-.settings-select:focus{border-color:#a9c75e}
-.canvas-theme-black{background-color:#0b0e11;background-image:radial-gradient(#272d34 .7px,transparent .7px)}
-.canvas-theme-blue{background-color:#071629;background-image:radial-gradient(#1c3550 .7px,transparent .7px)}
-.canvas-theme-white{background-color:#f7f8fa;background-image:radial-gradient(#d9dee5 .7px,transparent .7px)}
-.canvas-theme-beige{background-color:#eee4cf;background-image:radial-gradient(#d2c5ac .7px,transparent .7px)}
-.canvas-theme-white .station-object text,.canvas-theme-beige .station-object text{fill:#20252b!important;stroke:#f7f8fa!important}
-.canvas-theme-beige .station-object text{stroke:#eee4cf!important}
-.canvas-theme-white .empty-state p,.canvas-theme-beige .empty-state p{color:#4f5963}
-.canvas-theme-white .empty-hint-accent,.canvas-theme-beige .empty-hint-accent{color:#6b8d16}
-.empty-hint-accent{color:#d8f36a}
+.settings-select{width:100%;height:31px;padding:0 8px;border:1px solid #343c44;border-radius:5px;background:#1a2027;color:#e3e8ec;font-size:10px;outline:none}.settings-select:focus{border-color:#a9c75e}
+@keyframes settings-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
