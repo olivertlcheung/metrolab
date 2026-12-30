@@ -72,6 +72,7 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [customSettingsOpen, setCustomSettingsOpen] = useState(false)
+  const stationClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [fontFamily, setFontFamily] = useState(() => localStorage.getItem('metrolab-font-family') || 'DM Sans')
   const [stationFontSize, setStationFontSize] = useState(() => Number(localStorage.getItem('metrolab-station-font-size')) || 12)
   const [trackWidth, setTrackWidth] = useState(() => Number(localStorage.getItem('metrolab-track-width')) || 6)
@@ -196,16 +197,65 @@ export default function App() {
   }
 
   const segmentKey = (from: string, to: string, index?: number) => index === undefined ? `${from}::${to}` : `${from}::${to}::${index}`
-  const routeGeometry = (route: RailwayLine, index: number): Point[] => {
-    const from=getStation(route.stations[index]),to=getStation(route.stations[index+1]); if(!from||!to)return []
-    const dx=to.x-from.x,dy=to.y-from.y,diag=Math.min(Math.abs(dx),Math.abs(dy))
-    const candidates:Point[][]=[[from,{x:from.x+Math.sign(dx)*diag,y:from.y+Math.sign(dy)*diag},to],[from,{x:to.x-Math.sign(dx)*diag,y:from.y},to],[from,{x:from.x,y:to.y-Math.sign(dy)*diag},to]]
-    const valid=candidates.filter(p=>Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y)>0)
-    if(index===0||valid.length<2)return valid[0]||[from,to]
-    const prev=routeGeometry(route,index-1),p0=prev[prev.length-2],p1=prev[prev.length-1];if(!p0||!p1)return valid[0]
-    const ux=p1.x-p0.x,uy=p1.y-p0.y,ul=Math.hypot(ux,uy)||1
-    const score=(p:Point[])=>{const vx=p[1].x-p[0].x,vy=p[1].y-p[0].y,vl=Math.hypot(vx,vy)||1;return(ux*vx+uy*vy)/(ul*vl)}
-    return valid.reduce((best,item)=>score(item)>score(best)?item:best,valid[0])
+  // Choose the complete route as a small dynamic-programming problem. Each segment has
+  // up to three octilinear candidates; transitions are scored by how smoothly the
+  // previous segment's arrival direction continues into the next segment's departure.
+  // This avoids a greedy local choice that can make a later junction unnecessarily sharp.
+  const routeGeometries = (route: RailwayLine): Point[][] => {
+    const candidates = route.stations.slice(0, -1).map((fromId, index) => {
+      const from = getStation(fromId), to = getStation(route.stations[index + 1])
+      if (!from || !to) return [] as Point[][]
+      const dx = to.x - from.x, dy = to.y - from.y
+      const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
+      const raw: Point[][] = [
+        [from, { x: from.x + Math.sign(dx) * diagonal, y: from.y + Math.sign(dy) * diagonal }, to],
+        [from, { x: to.x - Math.sign(dx) * diagonal, y: from.y }, to],
+        [from, { x: from.x, y: to.y - Math.sign(dy) * diagonal }, to],
+      ]
+      const unique: Point[][] = []
+      for (const points of raw) {
+        const compact = points.filter((point, i) => i === 0 || Math.hypot(point.x - points[i - 1].x, point.y - points[i - 1].y) > 0.001)
+        if (compact.length < 2) continue
+        if (!unique.some(existing => existing.length === compact.length && existing.every((point, i) => Math.hypot(point.x - compact[i].x, point.y - compact[i].y) < 0.001))) unique.push(compact)
+      }
+      return unique.length ? unique : [[from, to]]
+    })
+    if (!candidates.length) return []
+    const direction = (points: Point[], atStart: boolean) => {
+      const a = atStart ? points[0] : points[points.length - 2]
+      const b = atStart ? points[1] : points[points.length - 1]
+      const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1
+      return atStart ? { x: dx / length, y: dy / length } : { x: dx / length, y: dy / length }
+    }
+    const turnCost = (arrive: Point[], depart: Point[]) => {
+      const incoming = direction(arrive, false), outgoing = direction(depart, true)
+      // 0 is perfectly straight; 2 is a full reversal. Penalize reversals more strongly.
+      const alignment = incoming.x * outgoing.x + incoming.y * outgoing.y
+      return (1 - alignment) + (alignment < -0.25 ? 1.5 : 0)
+    }
+    let costs = candidates[0].map((_, i) => i * 0.0001)
+    const parents: number[][] = []
+    for (let segment = 1; segment < candidates.length; segment++) {
+      const nextCosts: number[] = []
+      const previousParents: number[] = []
+      candidates[segment].forEach((candidate, candidateIndex) => {
+        let bestCost = Number.POSITIVE_INFINITY, bestParent = 0
+        candidates[segment - 1].forEach((previous, previousIndex) => {
+          const cost = costs[previousIndex] + turnCost(previous, candidate) + candidateIndex * 0.0001
+          if (cost < bestCost) { bestCost = cost; bestParent = previousIndex }
+        })
+        nextCosts.push(bestCost); previousParents.push(bestParent)
+      })
+      costs = nextCosts; parents.push(previousParents)
+    }
+    let choice = costs.indexOf(Math.min(...costs))
+    const selected = new Array<number>(candidates.length)
+    selected[selected.length - 1] = choice
+    for (let segment = candidates.length - 1; segment > 0; segment--) {
+      choice = parents[segment - 1][choice]
+      selected[segment - 1] = choice
+    }
+    return candidates.map((segment, index) => segment[selected[index]])
   }
   const handleStationClick = (id: string) => {
     const active = project.lines.find(l => l.id === activeLineId)
@@ -216,9 +266,23 @@ export default function App() {
     }
     setSelectedStation(null); setSelectedLine(active?.id ?? null); setSelectedSegment(null); setLineStart(null)
   }
+  const queueStationClick = (id: string) => {
+    if (stationClickTimer.current) {
+      clearTimeout(stationClickTimer.current)
+      stationClickTimer.current = null
+      return
+    }
+    stationClickTimer.current = setTimeout(() => {
+      stationClickTimer.current = null
+      handleStationClick(id)
+    }, 240)
+  }
   const handleStationDoubleClick = (id: string) => {
+    if (stationClickTimer.current) clearTimeout(stationClickTimer.current)
+    stationClickTimer.current = null
     setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null); setMovingStationId(id); setInspectorTab('properties')
   }
+  useEffect(() => () => { if (stationClickTimer.current) clearTimeout(stationClickTimer.current) }, [])
 
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.shiftKey && e.button === 0 && (e.target === e.currentTarget || e.target instanceof SVGSVGElement)) {
@@ -375,9 +439,8 @@ export default function App() {
           </select>
           {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${t(label)} (${shortcut})`}><Icon size={19} /><span>{t(label)}</span><kbd>{shortcut}</kbd></button>)}
           <div className="rail-separator" />
-          <button className="tool-button" onClick={deleteSelection} title={t('deleteSelected')}><Trash2 size={18} /><span>{t('delete')}</span><kbd>⌫</kbd></button>
-          <button className={`tool-button ${settingsOpen?'active':''}`} onClick={()=>setSettingsOpen(v=>!v)} title={t('settings')}><Settings2 size={18}/><span>{t('settings')}</span></button>
-          {settingsOpen && <div className="settings-popover"><div className="settings-popover-heading">{t('settings')}</div><button className={`settings-module ${customSettingsOpen?'expanded':''}`} onClick={()=>setCustomSettingsOpen(v=>!v)}><span>{t('customize')}</span><ChevronDown size={14}/></button>{customSettingsOpen&&<div className="settings-custom-content"><label className="field-label">{t('cornerRadius')}</label><div className="settings-range"><input type="range" min="0" max="80" value={project.cornerRadius??24} onChange={e=>setProject(v=>({...v,cornerRadius:Number(e.target.value)}))}/><output>{project.cornerRadius??24}</output></div><label className="field-label">{t('fontFamily')}</label><select className="settings-select" value={fontFamily} onChange={e=>setFontFamily(e.target.value)}><option>DM Sans</option><option>Inter</option><option>IBM Plex Sans</option><option>Noto Sans</option><option>Arial</option></select><label className="field-label">{t('stationFontSize')} · {stationFontSize}px</label><input className="settings-slider" type="range" min="8" max="24" value={stationFontSize} onChange={e=>setStationFontSize(Number(e.target.value))}/><label className="field-label">{t('trackWidth')} · {trackWidth}px</label><input className="settings-slider" type="range" min="2" max="12" step="0.5" value={trackWidth} onChange={e=>setTrackWidth(Number(e.target.value))}/><label className="field-label">{t('canvasColor')}</label><select className="settings-select" value={canvasTheme} onChange={e=>setCanvasTheme(e.target.value)}><option value="black">{t('black')}</option><option value="blue">{t('deepBlue')}</option><option value="white">{t('white')}</option><option value="beige">{t('beige')}</option></select></div>}</div>}
+          <button className={`tool-button ${settingsOpen?'active':''}`} onClick={()=>setSettingsOpen(v=>!v)} title={t('settings')}><Settings2 size={18}/><span>{t('settings')}</span><ChevronDown size={13} className={settingsOpen?'rail-chevron open':''}/></button>
+          {settingsOpen && <div className="settings-inline"><button className={`settings-module ${customSettingsOpen?'expanded':''}`} onClick={()=>setCustomSettingsOpen(v=>!v)}><span>{t('customize')}</span><ChevronDown size={14}/></button>{customSettingsOpen&&<div className="settings-custom-content"><label className="field-label">{t('cornerRadius')}</label><div className="settings-range"><input type="range" min="0" max="80" value={project.cornerRadius??24} onChange={e=>setProject(v=>({...v,cornerRadius:Number(e.target.value)}))}/><output>{project.cornerRadius??24}</output></div><label className="field-label">{t('fontFamily')}</label><select className="settings-select" value={fontFamily} onChange={e=>setFontFamily(e.target.value)}><option>DM Sans</option><option>Inter</option><option>IBM Plex Sans</option><option>Noto Sans</option><option>Arial</option></select><label className="field-label">{t('stationFontSize')} · {stationFontSize}px</label><input className="settings-slider" type="range" min="8" max="24" value={stationFontSize} onChange={e=>setStationFontSize(Number(e.target.value))}/><label className="field-label">{t('trackWidth')} · {trackWidth}px</label><input className="settings-slider" type="range" min="2" max="12" step="0.5" value={trackWidth} onChange={e=>setTrackWidth(Number(e.target.value))}/><label className="field-label">{t('canvasColor')}</label><select className="settings-select" value={canvasTheme} onChange={e=>setCanvasTheme(e.target.value)}><option value="black">{t('black')}</option><option value="blue">{t('deepBlue')}</option><option value="white">{t('white')}</option><option value="beige">{t('beige')}</option></select></div>}</div>}
           <div className="rail-bottom">
             <button className={`tool-button compact ${snap ? 'active-soft' : ''}`} onClick={() => setSnap(!snap)} title={t('toggleSnap')}><Magnet size={18} /><span>{t('snapGrid')}</span></button>
             <button className="tool-button compact" onClick={exportProject}><Download size={18} /><span>{t('exportJson')}</span></button>
@@ -412,12 +475,12 @@ export default function App() {
           <div ref={viewportRef} className={`canvas-viewport canvas-theme-${canvasTheme} tool-${activeTool}`} style={{fontFamily}} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
             <svg ref={svgRef} className="network-svg" width="100%" height="100%">
               <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
-                {project.lines.map(l => l.stations.slice(1).map((toId, index) => {
+                {project.lines.map(l => { const geometries = routeGeometries(l); return l.stations.slice(1).map((toId, index) => {
                   const fromId = l.stations[index]
                   const a = getStation(fromId), b = getStation(toId)
                   if (!a || !b) return null
                   const dx = b.x - a.x, dy = b.y - a.y
-                  const basePoints = routeGeometry(l,index)
+                  const basePoints = geometries[index] || [a,b]
                   // Coincident segments on different lines are distributed as full-width parallel lanes.
                   // Sort by line order for stable placement and use a canonical direction so reversed routes offset consistently.
                   const parallelLines = project.lines.filter(other => other.id !== l.id && other.stations.some((stationId, i) => i > 0 && ((other.stations[i - 1] === fromId && stationId === toId) || (other.stations[i - 1] === toId && stationId === fromId))))
@@ -441,11 +504,11 @@ export default function App() {
                     {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'elevated' && <path d={path} fill="none" stroke="#f1f3f5" strokeWidth={trackWidth+6} strokeLinecap="round" strokeLinejoin="round" opacity=".95" pointerEvents="none" />}
                     {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={trackWidth} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
-                }))}
+                })})}
                 {visibleLayers.stations && project.stations.map(s => {
                   const isInterchange = project.lines.filter(route => route.stations.includes(s.id)).length > 1
                   const isEmphasized = selectedStation === s.id || lineStart === s.id || multiStations.includes(s.id)
-                  return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''} ${multiStations.includes(s.id) ? 'multi-selected-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
+                  return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''} ${multiStations.includes(s.id) ? 'multi-selected-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') e.stopPropagation() }} onClick={e => { e.stopPropagation(); queueStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
                     {isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 11 : 9.5} fill="#f4f5f0" stroke="#0b0e11" strokeWidth="3.5" />}
                     {!isInterchange && <circle cx={s.x} cy={s.y} r={isEmphasized ? 9 : 5.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" />}
                     {visibleLayers.labels && <text x={s.x} y={s.y - (isInterchange ? 19 : 16)} textAnchor="middle" fill="#dfe4e7" fontSize={stationFontSize} fontFamily={fontFamily} pointerEvents="none">{s.name}</text>}
