@@ -201,7 +201,7 @@ export default function App() {
     const segmentStyles = { ...(line.segmentStyles || {}) }
     const segmentRouteBreaks = { ...(line.segmentRouteBreaks || {}) }
     const segmentRouteStarts = { ...(line.segmentRouteStarts || {}) }
-    if (needsDisconnectedStart) segmentRouteBreaks[segmentKey(previousTail, fromId, route.length - 2)] = true
+    if (needsDisconnectedStart) segmentRouteBreaks[segmentKey(previousTail, fromId, route.length - 3)] = true
     // The first actual edge in this drawing session starts a fresh routing context.
     const newEdgeIndex = route.length - 2
     if (startsNewSession && newEdgeIndex >= 0) segmentRouteStarts[segmentKey(route[newEdgeIndex], route[newEdgeIndex + 1], newEdgeIndex)] = true
@@ -256,7 +256,8 @@ export default function App() {
       if (!from || !to) { result.push([]); previous=null; occupied=[]; continue }
       const key=segmentKey(fromId,toId,index)
       if (route.segmentRouteBreaks?.[key]) {
-        result.push([from,to]); previous=null; occupied=[]; continue
+        // A session boundary is metadata only: never produce drawable geometry for it.
+        result.push([]); previous=null; occupied=[]; continue
       }
       if (route.segmentRouteStarts?.[key]) { previous=null; occupied=[] }
       const dx=to.x-from.x, dy=to.y-from.y, diagonal=Math.min(Math.abs(dx),Math.abs(dy))
