@@ -354,7 +354,6 @@ export default function App() {
                   const path = offset === 0 ? basePath : `M ${basePoints[0].x + ox} ${basePoints[0].y + oy} L ${basePoints[1].x + ox} ${basePoints[1].y + oy} L ${basePoints[2].x + ox} ${basePoints[2].y + oy}`
                   const key = segmentKey(fromId, toId, index)
                   const infra = l.segmentInfrastructure?.[key] || l.segmentInfrastructure?.[segmentKey(fromId, toId)] || l.infrastructure || 'underground'
-                  const chosen = selectedSegment?.lineId === l.id && selectedSegment.from === fromId && selectedSegment.to === toId && selectedSegment.index === index
                   return <g key={l.id + key} className="line-object">
                     <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
                     {visibleLayers.infrastructure && laneLines.length === 1 && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".72" pointerEvents="none" />}
