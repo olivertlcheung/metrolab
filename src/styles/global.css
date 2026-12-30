@@ -96,3 +96,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .fullscreen-tool-button.fullscreen-exit:hover{background:#39434d}
 .canvas-viewport:fullscreen .canvas-coordinates{left:70px;bottom:29px}
 @media(max-width:700px){.canvas-viewport:fullscreen .fullscreen-panel-content{width:min(220px,calc(100vw - 90px))}.canvas-viewport:fullscreen .fullscreen-inspector-content{width:min(245px,calc(100vw - 90px))}}
+
+
+/* Shift-drag marquee and multi-selection feedback */
+.selection-marquee{position:absolute;z-index:7;border:1px dashed #d8f36a;background:rgba(216,243,106,.10);pointer-events:none;box-shadow:0 0 0 1px rgba(11,14,17,.45)}
+.station-object.multi-selected-station circle{stroke:#d8f36a!important;stroke-width:3.5!important;filter:drop-shadow(0 0 4px rgba(216,243,106,.65))}
