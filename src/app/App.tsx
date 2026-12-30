@@ -657,8 +657,6 @@ export default function App() {
                   const infra = l.segmentInfrastructure?.[key] || l.segmentInfrastructure?.[segmentKey(fromId, toId)] || l.infrastructure || 'underground'
                   const inService = l.segmentInService?.[key] !== false
                   const isMultiSelected = multiSegments.some(item => item.lineId === l.id && item.index === index)
-                  const controlX = (a.x + b.x) / 2 + ox + 16
-                  const controlY = (a.y + b.y) / 2 + oy - 14
                   return <g key={l.id + key} className={isMultiSelected ? 'line-object multi-selected' : 'line-object'}>
                     <path d={path} fill="none" stroke="transparent" strokeWidth={Math.max(22,trackWidth*3)} strokeLinejoin="round" onClick={e => { e.stopPropagation(); setMultiStations([]); setMultiSegments([]); setSelectedSegment({ lineId: l.id, from: fromId, to: toId, index }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
                     {isMultiSelected && <path d={path} fill="none" stroke="#d8f36a" strokeWidth={trackWidth+5} strokeLinecap="round" strokeLinejoin="round" opacity=".48" pointerEvents="none" />}
