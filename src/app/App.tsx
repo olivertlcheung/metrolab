@@ -7,7 +7,8 @@ import {
 
 type Tool = 'select' | 'pan'
 type Station = { id: string; x: number; y: number; name: string }
-type RailwayLine = { id: string; name: string; color: string; stations: string[]; infrastructure?: 'underground' | 'ground' | 'elevated' }
+type Infrastructure = 'underground' | 'ground' | 'elevated'
+type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; infrastructure?: Infrastructure }
 type Project = { name: string; stations: Station[]; lines: RailwayLine[] }
 type Point = { x: number; y: number }
 
@@ -54,6 +55,9 @@ export default function App() {
   })
   const [selectedStation, setSelectedStation] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
+  const [selectedSegment, setSelectedSegment] = useState<{ lineId: string; from: string; to: string } | null>(null)
+  const [inspectorTab, setInspectorTab] = useState<'properties' | 'layers'>('properties')
+  const [visibleLayers, setVisibleLayers] = useState({ tracks: true, infrastructure: true, stations: true, labels: true })
   const [lineStart, setLineStart] = useState<string | null>(null)
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 })
   const [dragging, setDragging] = useState<{ id: string; pointer: Point } | null>(null)
@@ -92,14 +96,14 @@ export default function App() {
     setSelectedStation(station.id); setSelectedLine(targetLineId)
   }
 
+  const segmentKey = (from: string, to: string) => `${from}::${to}`
   const handleStationClick = (id: string) => {
     const active = project.lines.find(l => l.id === activeLineId)
     if (active && !active.stations.includes(id)) {
       updateLine(active.id, { stations: [...active.stations, id] })
-      setSelectedStation(id); setSelectedLine(active.id)
-      return
     }
-    setSelectedStation(id); setSelectedLine(null)
+    setSelectedStation(id); setSelectedLine(null); setSelectedSegment(null)
+    setInspectorTab('properties')
   }
 
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -123,6 +127,8 @@ export default function App() {
     setProject(v => ({ ...v, stations: v.stations.map(s => s.id === id ? { ...s, ...patch } : s) }))
   const updateLine = (id: string, patch: Partial<RailwayLine>) =>
     setProject(v => ({ ...v, lines: v.lines.map(l => l.id === id ? { ...l, ...patch } : l) }))
+  const updateSegmentInfrastructure = (lineId: string, from: string, to: string, infrastructure: Infrastructure) =>
+    setProject(v => ({ ...v, lines: v.lines.map(l => l.id === lineId ? { ...l, segmentInfrastructure: { ...(l.segmentInfrastructure || {}), [segmentKey(from, to)]: infrastructure } } : l) }))
   const deleteSelection = () => {
     if (selectedStation) {
       setProject(v => ({ ...v, stations: v.stations.filter(s => s.id !== selectedStation), lines: v.lines.map(l => ({ ...l, stations: l.stations.filter(id => id !== selectedStation) })) }))
@@ -184,6 +190,8 @@ export default function App() {
 
   const station = project.stations.find(s => s.id === selectedStation)
   const line = project.lines.find(l => l.id === selectedLine)
+  const segmentLine = selectedSegment ? project.lines.find(l => l.id === selectedSegment.lineId) : undefined
+  const segmentInfrastructure = selectedSegment && segmentLine ? (segmentLine.segmentInfrastructure?.[segmentKey(selectedSegment.from, selectedSegment.to)] || segmentLine.infrastructure || 'underground') : 'underground'
   const getStation = (id: string) => project.stations.find(s => s.id === id)
   const fitCanvas = () => {
     if (!project.stations.length || !viewportRef.current) { setPan({ x: 0, y: 0 }); setZoom(1); return }
@@ -252,25 +260,27 @@ export default function App() {
           <div ref={viewportRef} className={`canvas-viewport tool-${activeTool}`} onPointerDown={onCanvasPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer} onWheel={e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(z => Math.max(.25, Math.min(3, z * (e.deltaY < 0 ? 1.08 : .92)))) } }}>
             <svg ref={svgRef} className="network-svg" width="100%" height="100%">
               <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
-                {project.lines.map(l => {
-                  const points = l.stations.map(getStation).filter((p): p is Station => Boolean(p))
-                  if (points.length < 2) return null
-                  const path = points.slice(1).reduce((d, b, i) => {
-                    const a = points[i], dx = b.x - a.x, dy = b.y - a.y
-                    const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
-                    const elbow = { x: a.x + Math.sign(dx) * diagonal, y: a.y + Math.sign(dy) * diagonal }
-                    return d + ` L ${elbow.x} ${elbow.y} L ${b.x} ${b.y}`
-                  }, `M ${points[0].x} ${points[0].y}`)
-                  return <g key={l.id} onClick={e => { e.stopPropagation(); { setSelectedLine(l.id); setSelectedStation(null) } }} className="line-object">
-                    <path d={path} fill="none" stroke="transparent" strokeWidth="20" strokeLinejoin="round" />
-                    {l.infrastructure === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />}
-                    {l.infrastructure === 'elevated' && <><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 -5)" opacity=".9" /><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 5)" opacity=".9" /></>}
-                    <path d={path} fill="none" stroke={l.color} strokeWidth={selectedLine === l.id ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" />
+                {project.lines.map(l => l.stations.slice(1).map((toId, index) => {
+                  const fromId = l.stations[index]
+                  const a = getStation(fromId), b = getStation(toId)
+                  if (!a || !b) return null
+                  const dx = b.x - a.x, dy = b.y - a.y
+                  const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
+                  const elbow = { x: a.x + Math.sign(dx) * diagonal, y: a.y + Math.sign(dy) * diagonal }
+                  const path = `M ${a.x} ${a.y} L ${elbow.x} ${elbow.y} L ${b.x} ${b.y}`
+                  const key = segmentKey(fromId, toId)
+                  const infra = l.segmentInfrastructure?.[key] || l.infrastructure || 'underground'
+                  const chosen = selectedSegment?.lineId === l.id && selectedSegment.from === fromId && selectedSegment.to === toId
+                  return <g key={l.id + key} className="line-object">
+                    <path d={path} fill="none" stroke="transparent" strokeWidth="22" strokeLinejoin="round" onClick={e => { e.stopPropagation(); setSelectedSegment({ lineId: l.id, from: fromId, to: toId }); setSelectedStation(null); setSelectedLine(null); setInspectorTab('properties') }} />
+                    {visibleLayers.infrastructure && infra === 'ground' && <path d={path} fill="none" stroke="#68717b" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" opacity=".55" pointerEvents="none" />}
+                    {visibleLayers.infrastructure && infra === 'elevated' && <><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 -5)" opacity=".9" pointerEvents="none" /><path d={path} fill="none" stroke="#f1f3f5" strokeWidth="2" transform="translate(0 5)" opacity=".9" pointerEvents="none" /></>}
+                    {visibleLayers.tracks && <path d={path} fill="none" stroke={l.color} strokeWidth={chosen ? 8 : 6} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
                   </g>
-                })}
-                {project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId) } }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }}>
+                }))}
+                {visibleLayers.stations && project.stations.map(s => <g key={s.id} className="station-object" onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); setSelectedStation(s.id); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties'); setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId) } }} onClick={e => { e.stopPropagation(); handleStationClick(s.id) }}>
                   <circle cx={s.x} cy={s.y} r={selectedStation === s.id || lineStart === s.id ? 9 : 6.5} fill="#f4f5f0" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="3" />
-                  <text x={s.x} y={s.y - 16} textAnchor="middle" fill="#dfe4e7" fontSize="12" fontFamily="DM Sans, sans-serif">{s.name}</text>
+                  {visibleLayers.labels && <text x={s.x} y={s.y - 16} textAnchor="middle" fill="#dfe4e7" fontSize="12" fontFamily="DM Sans, sans-serif" pointerEvents="none">{s.name}</text>}
                 </g>)}
               </g>
             </svg>
@@ -282,22 +292,29 @@ export default function App() {
         </section>
         <aside className="inspector">
           <div className="inspector-heading"><div><SlidersHorizontal size={16} /><span>{t('inspector')}</span></div><button className="icon-button small"><Minus size={15} /></button></div>
-          <div className="inspector-tabs"><button className="selected">{t('properties')}</button><button>{t('layers')}</button></div>
+          <div className="inspector-tabs"><button className={inspectorTab === 'properties' ? 'selected' : ''} onClick={() => setInspectorTab('properties')}>{t('properties')}</button><button className={inspectorTab === 'layers' ? 'selected' : ''} onClick={() => setInspectorTab('layers')}>{t('layers')}</button></div>
           <div className="inspector-content">
-            {station ? <>
+            {inspectorTab === 'layers' ? <>
+              <div className="section-heading"><span>{t('layers')}</span></div>
+              {([['tracks', 'Railway tracks'], ['infrastructure', 'Infrastructure'], ['stations', 'Stations'], ['labels', 'Station labels']] as const).map(([key, label]) => <label className="property-row" key={key}><span>{label}</span><input type="checkbox" checked={visibleLayers[key]} onChange={e => setVisibleLayers(v => ({ ...v, [key]: e.target.checked }))} /></label>)}
+              <p className="drawer-help">Toggle the visibility of each drawing layer.</p>
+            </> : station ? <>
               <div className="section-heading"><span>{t('station')}</span><span className="muted-tag">{t('selected')}</span></div>
               <label className="field-label">{t('stationName')}</label><input className="property-input" value={station.name} onChange={e => updateStation(station.id, { name: e.target.value })} />
               <div className="property-row"><span>{t('positionX')}</span><strong>{Math.round(station.x)}</strong></div><div className="property-row"><span>{t('positionY')}</span><strong>{Math.round(station.y)}</strong></div>
               <button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> {t('deleteStation')}</button>
+            </> : selectedSegment && segmentLine ? <>
+              <div className="section-heading"><span>{t('infrastructure')}</span><span className="muted-tag">{t('selected')}</span></div>
+              <div className="property-row"><span>{t('railwayLine')}</span><strong>{segmentLine.name}</strong></div>
+              <div className="property-row"><span>{t('station')}</span><strong>{getStation(selectedSegment.from)?.name} → {getStation(selectedSegment.to)?.name}</strong></div>
+              <label className="field-label field-gap">{t('infrastructure')}</label><div className="infrastructure-options">
+                <button className={segmentInfrastructure === 'underground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'underground')}>{t('underground')}</button>
+                <button className={segmentInfrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'ground')}>{t('ground')}</button>
+                <button className={segmentInfrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateSegmentInfrastructure(segmentLine.id, selectedSegment.from, selectedSegment.to, 'elevated')}>{t('elevated')}</button>
+              </div>
             </> : line ? <>
               <div className="section-heading"><span>{t('railwayLine')}</span><span className="muted-tag">{t('selected')}</span></div>
               <label className="field-label">{t('lineName')}</label><input className="property-input" value={line.name} onChange={e => updateLine(line.id, { name: e.target.value })} />
-              <label className="field-label field-gap">{t('lineColorLabel')}</label><div className="color-options">{palette.map(c => <button key={c} className={line.color === c ? 'chosen' : ''} style={{ background: c }} onClick={() => updateLine(line.id, { color: c })} aria-label={c} />)}</div>
-              <label className="field-label field-gap">{t('infrastructure')}</label><div className="infrastructure-options">
-                <button className={(line.infrastructure || 'underground') === 'underground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'underground' })}>{t('underground')}</button>
-                <button className={line.infrastructure === 'ground' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'ground' })}>{t('ground')}</button>
-                <button className={line.infrastructure === 'elevated' ? 'chosen' : ''} onClick={() => updateLine(line.id, { infrastructure: 'elevated' })}>{t('elevated')}</button>
-              </div>
               <div className="property-row"><span>{t('connectedStations')}</span><strong>{line.stations.length}</strong></div><button className="delete-property" onClick={deleteSelection}><Trash2 size={13} /> {t('deleteLine')}</button>
             </> : <>
               <div className="section-heading"><span>{t('selection')}</span><span className="muted-tag">{t("zeroItems")}</span></div>
