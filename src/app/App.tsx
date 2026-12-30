@@ -9,7 +9,7 @@ type Tool = 'select' | 'pan'
 type Station = { id: string; x: number; y: number; name: string }
 type Infrastructure = 'underground' | 'ground' | 'elevated'
 type SegmentStyle = 'smart' | 'diagonal' | 'orthogonal'
-type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; segmentStyles?: Record<string, SegmentStyle>; segmentReversed?: Record<string, boolean>; segmentRouteBreaks?: Record<string, boolean>; infrastructure?: Infrastructure }
+type RailwayLine = { id: string; name: string; color: string; stations: string[]; segmentInfrastructure?: Record<string, Infrastructure>; segmentStyles?: Record<string, SegmentStyle>; segmentReversed?: Record<string, boolean>; segmentRouteBreaks?: Record<string, boolean>; segmentRouteStarts?: Record<string, boolean>; infrastructure?: Infrastructure }
 type Project = { name: string; stations: Station[]; lines: RailwayLine[]; nextStationNumber?: number; cornerRadius?: number }
 type Point = { x: number; y: number }
 function roundedPolylinePath(points: Point[], radius: number): string {
@@ -197,12 +197,17 @@ export default function App() {
     if (route[route.length - 1] !== toId) route.push(toId)
     const segmentStyles = { ...(line.segmentStyles || {}) }
     const segmentRouteBreaks = { ...(line.segmentRouteBreaks || {}) }
-    if (startsNewSession && needsDisconnectedStart) segmentRouteBreaks[segmentKey(previousTail, fromId, route.length - 2)] = true
+    const segmentRouteStarts = { ...(line.segmentRouteStarts || {}) }
+    // A disconnected bridge preserves one ordered route record without drawing a false link.
+    if (needsDisconnectedStart) segmentRouteBreaks[segmentKey(previousTail, fromId, route.length - 2)] = true
+    // Reset smart-routing history on the first real edge of every drawing session,
+    // even when the chosen start station is already the old route's final station.
+    if (startsNewSession && route.length > 1) segmentRouteStarts[segmentKey(route[route.length - 2], route[route.length - 1], route.length - 2)] = true
     for (let i = Math.max(1, line.stations.length); i < route.length; i++) {
       const key = segmentKey(route[i - 1], route[i], i - 1)
       if (!segmentRouteBreaks[key]) segmentStyles[key] = nextSegmentStyle ?? 'diagonal'
     }
-    lines = lines.map(item => item.id === targetLineId ? { ...item, stations: route, segmentStyles, segmentRouteBreaks } : item)
+    lines = lines.map(item => item.id === targetLineId ? { ...item, stations: route, segmentStyles, segmentRouteBreaks, segmentRouteStarts } : item)
     setProject(v => ({ ...v, lines })); setSelectedLine(targetLineId); setSelectedStation(null); setSelectedSegment(null)
   }
   const addStation = (p: Point) => {
@@ -265,8 +270,8 @@ export default function App() {
     for (let segment = 1; segment < candidates.length; segment++) {
       const nextCosts: number[] = []
       const previousParents: number[] = []
-      const previousFrom = route.stations[segment - 1], previousTo = route.stations[segment]
-      const startsNewSession = !!route.segmentRouteBreaks?.[segmentKey(previousFrom, previousTo, segment - 1)]
+      const currentFrom = route.stations[segment], currentTo = route.stations[segment + 1]
+      const startsNewSession = !!route.segmentRouteStarts?.[segmentKey(currentFrom, currentTo, segment)] || !!route.segmentRouteBreaks?.[segmentKey(route.stations[segment - 1], route.stations[segment], segment - 1)]
       candidates[segment].forEach((candidate, candidateIndex) => {
         let bestCost = Number.POSITIVE_INFINITY, bestParent = 0
         if (startsNewSession) {
