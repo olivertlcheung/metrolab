@@ -3,7 +3,7 @@
 :root{font-family:'DM Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:#e8eaed;background:#090b0e;font-synthesis:none;text-rendering:optimizeLegibility;font-optical-sizing:auto;font-weight:400}
 *{box-sizing:border-box}
 html,body,#root{overscroll-behavior-x:none}
-html,body{overflow-x:hidden;touch-action:pan-y pinch-zoom}
+html,body{overflow-x:hidden}
 body{margin:0;min-width:900px;min-height:100vh}
 button{font:inherit;color:inherit;cursor:pointer}
 .studio{height:100vh;min-height:620px;display:flex;flex-direction:column;background:#0b0d10}
