@@ -92,6 +92,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [authNotice, setAuthNotice] = useState('')
+  const [resetBusy, setResetBusy] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const accountName = String(session?.user.user_metadata?.username || session?.user.email?.split('@')[0] || 'Account')
@@ -110,6 +111,8 @@ export default function App() {
     setAuthError(''); setAuthNotice('')
     if (!supabase) { setAuthError('Authentication is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your deployment environment.'); return }
     if (authMode === 'signup') {
+      setAuthError('Public registration is temporarily unavailable while the Terms of Service and Privacy Policy are being finalized. You can still use Guest Mode or sign in to an existing account.')
+      return
       if (!adultConfirmed || !termsAccepted || !privacyAccepted) { setAuthError('Confirm that you are 18 or older and accept both legal documents.'); return }
       if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$/.test(authPassword)) { setAuthError('Password must be at least 8 characters and include uppercase, lowercase, and a number.'); return }
       if (!authUsername.trim()) { setAuthError('Please enter a username.'); return }
@@ -128,6 +131,22 @@ export default function App() {
       }
     } catch (error) { setAuthError(error instanceof Error ? error.message : 'Authentication failed. Please try again.') }
     finally { setAuthBusy(false) }
+  }
+  const sendPasswordReset = async () => {
+    setAuthError(''); setAuthNotice('')
+    if (!supabase) { setAuthError('Authentication is not configured yet.'); return }
+    if (!authEmail.trim()) { setAuthError('Enter your account email address first.'); return }
+    setResetBusy(true)
+    try {
+      const redirectTo = window.location.origin
+      const { error } = await supabase.auth.resetPasswordForEmail(authEmail.trim(), { redirectTo })
+      if (error) throw error
+      setAuthNotice('If an account exists for this email, a password reset link will be sent. Check your inbox.')
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Unable to send the password reset email.')
+    } finally {
+      setResetBusy(false)
+    }
   }
   const signOut = async () => {
     if (!supabase) return
@@ -786,7 +805,8 @@ export default function App() {
           </div>}
           {authError && <div className="auth-message error" role="alert">{authError}</div>}
           {authNotice && <div className="auth-message success" role="status">{authNotice}</div>}
-          <button className="entry-primary" type="submit" disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in' : 'Create account'}</button>
+          <button className="entry-primary" type="submit" disabled={authBusy || authMode === 'signup'}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in' : 'Registration temporarily unavailable'}</button>
+          {authMode === 'signin' && <button className="auth-back" type="button" disabled={resetBusy} onClick={sendPasswordReset}>{resetBusy ? 'Sending reset link…' : 'Forgot password? Send reset link'}</button>}
           <button className="auth-back" type="button" onClick={() => { setAuthMode('welcome'); setAuthError(''); setAuthNotice('') }}>Back</button>
           <div className="auth-switch">{authMode === 'signin' ? "Don't have an account?" : 'Already have an account?'} <button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); setAuthError(''); setAuthNotice('') }}>{authMode === 'signin' ? 'Create one' : 'Sign in'}</button></div>
         </form>}
