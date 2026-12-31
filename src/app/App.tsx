@@ -797,12 +797,7 @@ export default function App() {
           {authMode === 'signup' && <label>Username<input required minLength={2} maxLength={32} autoComplete="nickname" value={authUsername} onChange={e => setAuthUsername(e.target.value)} placeholder="Your username" /></label>}
           <label>Email address<input required type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" /></label>
           <label>Password<input required type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder={authMode === 'signup' ? 'At least 8 characters' : 'Your password'} /></label>
-          {authMode === 'signup' && <div className="auth-consents">
-            <label className="auth-check"><input type="checkbox" checked={adultConfirmed} onChange={e => setAdultConfirmed(e.target.checked)} /> I confirm that I am at least 18 years old.</label>
-            <label className="auth-check"><input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} /> I agree to the <a href="/terms" target="_blank" rel="noreferrer">Terms of Service</a>.</label>
-            <label className="auth-check"><input type="checkbox" checked={privacyAccepted} onChange={e => setPrivacyAccepted(e.target.checked)} /> I have read the <a href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</label>
-            <small>Legal documents must be published before public registration is enabled.</small>
-          </div>}
+          {authMode === 'signup' && <div className="auth-message error" role="status">Public registration is temporarily unavailable while the Terms of Service and Privacy Policy are being prepared. Guest Mode and existing-account sign-in remain available.</div>}
           {authError && <div className="auth-message error" role="alert">{authError}</div>}
           {authNotice && <div className="auth-message success" role="status">{authNotice}</div>}
           <button className="entry-primary" type="submit" disabled={authBusy || authMode === 'signup'}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in' : 'Registration temporarily unavailable'}</button>
