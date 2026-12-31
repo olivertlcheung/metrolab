@@ -413,7 +413,70 @@ export default function App() {
       setSelectedStation(null); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties')
       setMarquee(null)
     }
-    if (dragging) setMovingStationId(null)
+    if (dragging) {
+      const moved = project.stations.find(item => item.id === dragging.id)
+      if (moved) {
+        let best: { lineId: string; index: number; from: string; to: string; point: Point; distance: number } | null = null
+        project.lines.forEach(route => {
+          const geometries = routeGeometries(route)
+          route.stations.slice(1).forEach((to, index) => {
+            const from = route.stations[index]
+            if (from === dragging.id || to === dragging.id) return
+            const key = segmentKey(from, to, index)
+            if (route.segmentRouteBreaks?.[key]) return
+            const points = geometries[index] || []
+            for (let i = 1; i < points.length; i++) {
+              const a = points[i - 1], b = points[i]
+              const dx = b.x - a.x, dy = b.y - a.y
+              const length2 = dx * dx + dy * dy
+              const t = length2 ? Math.max(0, Math.min(1, ((moved.x - a.x) * dx + (moved.y - a.y) * dy) / length2)) : 0
+              const point = { x: a.x + t * dx, y: a.y + t * dy }
+              const distance = Math.hypot(moved.x - point.x, moved.y - point.y)
+              if (distance <= 14 && (!best || distance < best.distance)) best = { lineId: route.id, index, from, to, point, distance }
+            }
+          })
+        })
+        if (best) {
+          const match = best
+          const route = project.lines.find(item => item.id === match.lineId)!
+          const oldKey = segmentKey(match.from, match.to, match.index)
+          const firstKey = segmentKey(match.from, dragging.id, match.index)
+          const secondKey = segmentKey(dragging.id, match.to, match.index + 1)
+          const splitMap = <T,>(source?: Record<string, T>) => {
+            const next = { ...(source || {}) }
+            if (source && oldKey in source) {
+              next[firstKey] = source[oldKey]
+              next[secondKey] = source[oldKey]
+              delete next[oldKey]
+            }
+            return next
+          }
+          const stations = [...route.stations]
+          stations.splice(match.index + 1, 0, dragging.id)
+          const segmentRouteStarts = { ...(route.segmentRouteStarts || {}) }
+          if (segmentRouteStarts[oldKey]) {
+            segmentRouteStarts[firstKey] = true
+            delete segmentRouteStarts[oldKey]
+          }
+          setProject(v => ({
+            ...v,
+            stations: v.stations.map(item => item.id === dragging.id ? { ...item, x: match.point.x, y: match.point.y } : item),
+            lines: v.lines.map(item => item.id !== match.lineId ? item : {
+              ...item,
+              stations,
+              segmentInfrastructure: splitMap(item.segmentInfrastructure),
+              segmentStyles: splitMap(item.segmentStyles),
+              segmentReversed: splitMap(item.segmentReversed),
+              segmentInService: splitMap(item.segmentInService),
+              segmentRouteBreaks: splitMap(item.segmentRouteBreaks),
+              segmentRouteStarts,
+            }),
+          }))
+          setSelectedStation(dragging.id); setSelectedLine(null); setSelectedSegment(null); setInspectorTab('properties')
+        }
+      }
+      setMovingStationId(null)
+    }
     setDragging(null); setPanning(null)
   }
 
