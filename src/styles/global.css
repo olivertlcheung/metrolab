@@ -214,3 +214,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .account-menu button:hover{background:#252d34;color:#d8f36a}
 .account-email{padding:5px 8px;color:#89939e;font-size:9px;overflow-wrap:anywhere}
 @media(max-width:720px){.account-button{max-width:92px}.top-actions{gap:3px}}
+
+
+/* Keep the primary tool controls at a fixed size when settings expand. */
+.tool-rail>.rail-label,
+.tool-rail>.language-label,
+.tool-rail>.language-select,
+.tool-rail>.tool-button,
+.tool-rail>.rail-separator,
+.tool-rail>.settings-inline,
+.tool-rail>.rail-hint,
+.tool-rail>.rail-bottom{flex-shrink:0}
+.tool-rail>.tool-button{height:39px;min-height:39px}
+.tool-rail>.tool-button.compact{height:35px;min-height:35px}
+.tool-rail>.language-select{height:33px;min-height:33px}
+.tool-rail>.settings-inline{min-height:0}
+.tool-rail>.rail-bottom{margin-top:auto}
