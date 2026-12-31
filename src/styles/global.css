@@ -271,3 +271,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .canvas-viewport.canvas-theme-blue:fullscreen{
   background-image:inherit;
 }
+
+
+/* Improve station-name contrast on light canvas themes. */
+.canvas-viewport.canvas-theme-white .station-object text,
+.canvas-viewport.canvas-theme-beige .station-object text{
+  fill:#20252b;
+  stroke-width:4px;
+  font-weight:600;
+  paint-order:stroke fill;
+}
