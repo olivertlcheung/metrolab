@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createClient, type Session } from '@supabase/supabase-js'
 import {
   MousePointer2, Hand, Undo2, Redo2, ZoomIn, ZoomOut,
   Maximize2, Minimize2, PanelLeft, Magnet, Layers3, FolderOpen, Save, ChevronDown, ChevronRight, Plus,
@@ -6,6 +7,10 @@ import {
 } from 'lucide-react'
 
 type Tool = 'select' | 'pan'
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null
 type Station = { id: string; x: number; y: number; name: string; inService?: boolean }
 type Infrastructure = 'underground' | 'ground' | 'elevated'
 type SegmentStyle = 'smart' | 'diagonal' | 'orthogonal'
@@ -77,8 +82,59 @@ export default function App() {
     return languageOptions.some(option => option.code === saved) ? saved as Language : 'en'
   })
   const [showEntry, setShowEntry] = useState(true)
+  const [authMode, setAuthMode] = useState<'welcome' | 'signin' | 'signup'>('welcome')
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authUsername, setAuthUsername] = useState('')
+  const [adultConfirmed, setAdultConfirmed] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [privacyAccepted, setPrivacyAccepted] = useState(false)
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authError, setAuthError] = useState('')
+  const [authNotice, setAuthNotice] = useState('')
+  const [session, setSession] = useState<Session | null>(null)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const accountName = String(session?.user.user_metadata?.username || session?.user.email?.split('@')[0] || 'Account')
   const entry = entryCopy[language]
   const t = (key: string) => translations[language][key] ?? translations.en[key] ?? key
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setAuthError(''); setAuthNotice('')
+    if (!supabase) { setAuthError('Authentication is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your deployment environment.'); return }
+    if (authMode === 'signup') {
+      if (!adultConfirmed || !termsAccepted || !privacyAccepted) { setAuthError('Confirm that you are 18 or older and accept both legal documents.'); return }
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$/.test(authPassword)) { setAuthError('Password must be at least 8 characters and include uppercase, lowercase, and a number.'); return }
+      if (!authUsername.trim()) { setAuthError('Please enter a username.'); return }
+    }
+    setAuthBusy(true)
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword, options: { data: { username: authUsername.trim() } } })
+        if (error) throw error
+        if (data.session) { setSession(data.session); setShowEntry(false) }
+        else { setAuthNotice('Account created. Check your inbox for the email verification link, then sign in.'); setAuthMode('signin') }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
+        if (error) throw error
+        setSession(data.session); setShowEntry(false)
+      }
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'Authentication failed. Please try again.') }
+    finally { setAuthBusy(false) }
+  }
+  const signOut = async () => {
+    if (!supabase) return
+    const { error } = await supabase.auth.signOut()
+    if (error) { setAuthError(error.message); return }
+    setSession(null); setAccountMenuOpen(false); setShowEntry(true); setAuthMode('welcome')
+  }
   const numberedName = (kind: "stationPrefix" | "linePrefix", number: number) => `${t(kind)} ${number}`
   const [activeTool, setActiveTool] = useState<Tool>('select')
   const [nextSegmentStyle, setNextSegmentStyle] = useState<SegmentStyle | null>('smart')
@@ -707,18 +763,34 @@ export default function App() {
           {languageOptions.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
         </select>
       </div>
-      <section className="entry-card">
+      <section className="entry-card auth-card">
         <div className="entry-mark"><Route size={27} strokeWidth={2.2} /></div>
         <div className="entry-eyebrow">{entry.eyebrow}</div>
         <h1>{entry.title}</h1>
         <p>{entry.subtitle}</p>
-        <div className="entry-actions">
-          <button className="entry-primary" type="button" title={entry.soon} disabled>{entry.signIn}</button>
-          <button className="entry-secondary" type="button" title={entry.soon} disabled>{entry.createAccount}</button>
+        {authMode === 'welcome' ? <div className="entry-actions">
+          <button className="entry-primary" type="button" onClick={() => { setAuthMode('signin'); setAuthError(''); setAuthNotice('') }}>{entry.signIn}</button>
+          <button className="entry-secondary" type="button" onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthNotice('') }}>{entry.createAccount}</button>
           <div className="entry-divider"><span>OR</span></div>
           <button className="entry-guest" type="button" onClick={() => setShowEntry(false)}>{entry.guest}<ChevronRight size={17} /></button>
-        </div>
-        <div className="entry-footnote">{entry.soon}: {entry.signIn} · {entry.createAccount}</div>
+        </div> : <form className="auth-form" onSubmit={submitAuth}>
+          <h2>{authMode === 'signin' ? 'Sign in to MetroLab' : 'Create your MetroLab account'}</h2>
+          {authMode === 'signup' && <label>Username<input required minLength={2} maxLength={32} autoComplete="nickname" value={authUsername} onChange={e => setAuthUsername(e.target.value)} placeholder="Your username" /></label>}
+          <label>Email address<input required type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" /></label>
+          <label>Password<input required type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder={authMode === 'signup' ? 'At least 8 characters' : 'Your password'} /></label>
+          {authMode === 'signup' && <div className="auth-consents">
+            <label className="auth-check"><input type="checkbox" checked={adultConfirmed} onChange={e => setAdultConfirmed(e.target.checked)} /> I confirm that I am at least 18 years old.</label>
+            <label className="auth-check"><input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} /> I agree to the <a href="/terms" target="_blank" rel="noreferrer">Terms of Service</a>.</label>
+            <label className="auth-check"><input type="checkbox" checked={privacyAccepted} onChange={e => setPrivacyAccepted(e.target.checked)} /> I have read the <a href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</label>
+            <small>Legal documents must be published before public registration is enabled.</small>
+          </div>}
+          {authError && <div className="auth-message error" role="alert">{authError}</div>}
+          {authNotice && <div className="auth-message success" role="status">{authNotice}</div>}
+          <button className="entry-primary" type="submit" disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in' : 'Create account'}</button>
+          <button className="auth-back" type="button" onClick={() => { setAuthMode('welcome'); setAuthError(''); setAuthNotice('') }}>Back</button>
+          <div className="auth-switch">{authMode === 'signin' ? "Don't have an account?" : 'Already have an account?'} <button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); setAuthError(''); setAuthNotice('') }}>{authMode === 'signin' ? 'Create one' : 'Sign in'}</button></div>
+        </form>}
+        {!supabase && <div className="auth-message error">Setup required: configure the Supabase environment variables before authentication can be used.</div>}
       </section>
       <div className="entry-brand">METROLAB <span>STUDIO</span></div>
     </main>
@@ -728,7 +800,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><Route size={19} strokeWidth={2.4} /></div><span>METRO<span className="brand-light">LAB</span></span><span className="version">STUDIO</span></div>
         <div className="project-name"><input aria-label="Project name" value={project.name} onChange={e => setProject(v => ({ ...v, name: e.target.value }))} onFocus={e => e.currentTarget.select()} spellCheck={false} /><span className="saved-dot" title={t("autoSavedTitle")} /></div>
-        <div className="top-actions">
+        <div className="top-actions">\n          <div className="account-control"><button className="account-button" onClick={() => setAccountMenuOpen(v => !v)}>{session ? accountName : "Guest"} <ChevronDown size={13}/></button>{accountMenuOpen && <div className="account-menu">{session ? <><div className="account-email">{session.user.email}</div><button onClick={signOut}>Sign out</button></> : <><div className="account-email">Guest mode · projects stay on this device</div><button onClick={() => { setShowEntry(true); setAuthMode("signin"); setAccountMenuOpen(false) }}>Sign in</button><button onClick={() => { setShowEntry(true); setAuthMode("signup"); setAccountMenuOpen(false) }}>Create account</button></>}</div>}</div>
           <button className="icon-button" title={t('importProject')} onClick={() => fileRef.current?.click()}><FolderOpen size={16} /></button>
           <button className="icon-button" title={t('exportProjectJson')} onClick={exportProject}><Save size={16} /></button>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => importProject(e.target.files?.[0])} />
