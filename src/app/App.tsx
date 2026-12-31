@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createClient, type Session } from '@supabase/supabase-js'
 import {
   MousePointer2, Hand, Undo2, Redo2, ZoomIn, ZoomOut,
@@ -105,7 +105,7 @@ export default function App() {
     return () => listener.subscription.unsubscribe()
   }, [])
 
-  const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setAuthError(''); setAuthNotice('')
     if (!supabase) { setAuthError('Authentication is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your deployment environment.'); return }
