@@ -281,3 +281,11 @@ button{font:inherit;color:inherit;cursor:pointer}
   font-weight:600;
   paint-order:stroke fill;
 }
+
+
+/* Keep registration consent text compact and aligned with the form fields. */
+.auth-consent{display:grid;gap:8px;margin:2px 0;color:#b8c1c8;font-size:12px;line-height:1.5;text-align:left}
+.auth-consent .auth-check{display:grid;grid-template-columns:14px minmax(0,1fr);align-items:start;gap:8px;margin:0;font-size:12px;line-height:1.5}
+.auth-consent .auth-check input{width:14px;height:14px;margin:2px 0 0;accent-color:#d8f36a}
+.auth-consent .auth-check a{font:inherit;color:#d8f36a;text-decoration:underline;text-underline-offset:2px}
+.auth-consent-separator{white-space:pre}
