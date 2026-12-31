@@ -240,6 +240,17 @@ export default function App() {
     lines = lines.map(item => item.id === targetLineId ? { ...item, stations: route, segmentStyles, segmentRouteBreaks, segmentRouteStarts } : item)
     setProject(v => ({ ...v, lines })); setSelectedLine(targetLineId); setSelectedStation(null); setSelectedSegment(null)
   }
+  const activateFreshLine = (lineId: string) => {
+    setActiveLineId(lineId)
+    setContinuousDrawing(true)
+    setLineStart(null)
+    setNewDrawingSession(true)
+    setActiveTool('select')
+    setSelectedLine(lineId)
+    setSelectedStation(null)
+    setSelectedSegment(null)
+    setInspectorTab('properties')
+  }
   const toggleStationService = (stationId: string) => {
     setProject(v => ({ ...v, stations: v.stations.map(item => item.id === stationId ? { ...item, inService: item.inService === false ? true : false } : item) }))
   }
@@ -416,7 +427,7 @@ export default function App() {
     if (dragging) {
       const moved = project.stations.find(item => item.id === dragging.id)
       if (moved) {
-        let best: { lineId: string; index: number; from: string; to: string; point: Point; distance: number } | null = null
+        const matches: Array<{ lineId: string; index: number; from: string; to: string; point: Point; distance: number }> = []
         project.lines.forEach(route => {
           const geometries = routeGeometries(route)
           route.stations.slice(1).forEach((to, index) => {
@@ -432,12 +443,12 @@ export default function App() {
               const t = length2 ? Math.max(0, Math.min(1, ((moved.x - a.x) * dx + (moved.y - a.y) * dy) / length2)) : 0
               const point = { x: a.x + t * dx, y: a.y + t * dy }
               const distance = Math.hypot(moved.x - point.x, moved.y - point.y)
-              if (distance <= 14 && (!best || distance < best.distance)) best = { lineId: route.id, index, from, to, point, distance }
+              if (distance <= 14) matches.push({ lineId: route.id, index, from, to, point, distance })
             }
           })
         })
-        if (best) {
-          const match = best
+        const match = matches.sort((a, b) => a.distance - b.distance)[0]
+        if (match) {
           const route = project.lines.find(item => item.id === match.lineId)!
           const oldKey = segmentKey(match.from, match.to, match.index)
           const firstKey = segmentKey(match.from, dragging.id, match.index)
@@ -708,7 +719,7 @@ export default function App() {
           <button className="drawer-toggle" onClick={() => setDrawerOpen(v => !v)} title={t('toggleLines')}>{drawerOpen ? <>{t('collapse')} <ChevronDown size={13}/></> : <>{t('lines')} <ChevronRight size={15}/></>}</button>
           {drawerOpen && <div className="drawer-content">
             <div className="drawer-title">{t('lines')}</div>
-            <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: `Line ${project.lines.length + 1}`, color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><Plus size={14}/> {t('newLine')}</button>
+            <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: numberedName('linePrefix', project.lines.length + 1), color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v,lines:[...v.lines,item]})); activateFreshLine(item.id) }}><Plus size={14}/> {t('newLine')}</button>
             <div className="drawer-line-list">{project.lines.map(item => <div key={item.id} className={`drawer-line ${activeLineId === item.id ? 'chosen' : ''}`}><button className="drawer-line-select" onClick={() => { setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id); setActiveTool('select') }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span><small>{item.stations.length}</small></button></div>)}</div>
             {line && <div className="drawer-color-editor">
               <label className="field-label">{t('lineColor')} · {line.name}</label>
@@ -788,7 +799,7 @@ export default function App() {
                 <button className="fullscreen-panel-toggle" title={t('toggleLines')} onClick={() => setFullscreenLinesOpen(v => !v)}><PanelLeft size={17}/></button>
                 {fullscreenLinesOpen && <div className="fullscreen-panel-content">
                   <div className="fullscreen-panel-title">{t('railwayLines')}</div>
-                  <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: numberedName('linePrefix', project.lines.length + 1), color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v, lines:[...v.lines,item]})); setSelectedLine(item.id); setSelectedStation(null); setActiveLineId(item.id) }}><Plus size={14}/>{t('newLine')}</button>
+                  <button className="drawer-create" onClick={() => { const item: RailwayLine = { id: crypto.randomUUID(), name: numberedName('linePrefix', project.lines.length + 1), color: palette[project.lines.length % palette.length], stations: [] }; setProject(v => ({...v, lines:[...v.lines,item]})); activateFreshLine(item.id) }}><Plus size={14}/>{t('newLine')}</button>
                   {project.lines.map(item => <button key={item.id} className={`fullscreen-line-item ${activeLineId === item.id ? 'chosen' : ''}`} onClick={() => { setActiveLineId(item.id); setSelectedLine(item.id); setSelectedStation(null); setSelectedSegment(null) }}><span className="drawer-swatch" style={{background:item.color}}/><span>{item.name}</span></button>)}
                 </div>}
               </div>
@@ -863,7 +874,7 @@ export default function App() {
             <div className="property-row"><span>{t('name')}</span><strong>{project.name}</strong></div><div className="property-row"><span>{t('geometry')}</span><strong>{t('octilinearReady')}</strong></div><div className="property-row"><span>{t('canvas')}</span><strong>{t('infinite')}</strong></div>
             <div className="inspector-rule" /><div className="section-heading"><span>{t('network')}</span><span className="muted-tag">{project.stations.length ? t('active') : t('empty')}</span></div>
             <div className="network-stats"><div><strong>{project.stations.length}</strong><span>{t('stations')}</span></div><div><strong>{project.lines.length}</strong><span>{t('lines')}</span></div><div><strong>{project.lines.reduce((n, l) => n + Math.max(0, l.stations.length - 1), 0)}</strong><span>{t('segments')}</span></div></div>
-            <button className="add-line-button" onClick={() => { const item: RailwayLine = {id:crypto.randomUUID(),name:numberedName("linePrefix", project.lines.length+1),color:palette[project.lines.length%palette.length],stations:[]}; setProject(v=>({...v,lines:[...v.lines,item]})); setSelectedLine(item.id); setActiveLineId(item.id); setSelectedStation(null); setDrawerOpen(true) }}><Plus size={14} /> {t('createLine')}</button>
+            <button className="add-line-button" onClick={() => { const item: RailwayLine = {id:crypto.randomUUID(),name:numberedName("linePrefix", project.lines.length+1),color:palette[project.lines.length%palette.length],stations:[]}; setProject(v=>({...v,lines:[...v.lines,item]})); activateFreshLine(item.id); setDrawerOpen(true) }}><Plus size={14} /> {t('createLine')}</button>
           </div>
           <div className="inspector-footer"><Layers3 size={14} /><span>{t('documentStructure')}</span><ChevronDown size={14} /></div>
         </aside>
