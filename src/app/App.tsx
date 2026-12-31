@@ -138,7 +138,7 @@ export default function App() {
         if (error) throw error
         setSession(data.session); setShowEntry(false)
       }
-    } catch (error) { setAuthError(error instanceof Error ? error.message : a('authError')) }
+    } catch { setAuthError(a('authError')) }
     finally { setAuthBusy(false) }
   }
   const sendPasswordReset = async () => {
@@ -808,7 +808,7 @@ export default function App() {
           <label>{a('password')}<input required type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder={authMode === 'signup' ? a('passwordHint') : a('password')} /></label>
           {authMode === 'signup' && <div className="auth-consent">
             <label className="auth-check"><input type="checkbox" checked={adultConfirmed} onChange={e => setAdultConfirmed(e.target.checked)} /> {a('adult')}</label>
-            <label className="auth-check"><input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} /> {a('agree')} <a href="./terms.html" target="_blank" rel="noreferrer">{a('terms')}</a> {a('privacy')} <a href="./privacy.html" target="_blank" rel="noreferrer">{a('privacy')}</a>.</label>
+            <label className="auth-check"><input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} /> {a('agree')} <a href="./terms.html" target="_blank" rel="noreferrer">{a('terms')}</a> · <a href="./privacy.html" target="_blank" rel="noreferrer">{a('privacy')}</a>.</label>
             <p className="auth-footnote">{a('local')}</p>
           </div>}
           {authError && <div className="auth-message error" role="alert">{authError}</div>}
