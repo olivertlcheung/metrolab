@@ -927,8 +927,8 @@ export default function App() {
                   const inService = s.inService !== false
                   return <g key={s.id} className={`station-object ${isInterchange ? 'interchange-station' : ''} ${multiStations.includes(s.id) ? 'multi-selected-station' : ''}`} onPointerDown={e => { if (activeTool === 'select') { e.stopPropagation(); if (movingStationId === s.id && e.button === 0) { draggedStation.current = false; setDragging({ id: s.id, pointer: worldPoint(e.clientX, e.clientY) }); e.currentTarget.setPointerCapture(e.pointerId) } } }} onClick={e => { e.stopPropagation(); if (draggedStation.current) { draggedStation.current = false; return } if (addStationMode) { if (continuousDrawing) handleStationClick(s.id); else { setSelectedStation(s.id); setSelectedSegment(null); setSelectedLine(null) } } else queueStationClick(s.id) }} onDoubleClick={e => { e.stopPropagation(); handleStationDoubleClick(s.id) }}>
                     {isInterchange ? <>
-                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 7.75 : 6.75} fill="none" stroke="#0b0e11" strokeWidth="2.5" strokeDasharray={inService ? undefined : '7 5'} />
-                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 6.5 : 5.5} fill="#f4f5f0" stroke="none" />
+                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 9.25 : 8.25} fill="none" stroke="#0b0e11" strokeWidth="2.5" strokeDasharray={inService ? undefined : '7 5'} />
+                      <circle cx={s.x} cy={s.y} r={isEmphasized ? 8 : 7} fill="#f4f5f0" stroke="none" />
                     </> : <>
                       <circle cx={s.x} cy={s.y} r={isEmphasized ? 7.75 : 6.75} fill="none" stroke={lineStart === s.id ? '#d8f36a' : '#0b0e11'} strokeWidth="2.5" strokeDasharray={inService ? undefined : '7 5'} />
                       <circle cx={s.x} cy={s.y} r={isEmphasized ? 6.5 : 5.5} fill="#f4f5f0" stroke="none" />
