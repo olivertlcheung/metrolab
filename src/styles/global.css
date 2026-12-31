@@ -230,3 +230,44 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tool-rail>.language-select{height:33px;min-height:33px}
 .tool-rail>.settings-inline{min-height:0}
 .tool-rail>.rail-bottom{margin-top:auto}
+
+
+/* Canvas theme palettes: keep the grid and station-label halo in sync with the selected canvas color. */
+.canvas-viewport.canvas-theme-black{
+  background-color:#0b0e11;
+  background-image:radial-gradient(#272d34 0.7px,transparent 0.7px);
+}
+.canvas-viewport.canvas-theme-blue{
+  background-color:#0b1726;
+  background-image:radial-gradient(#263b53 0.7px,transparent 0.7px);
+}
+.canvas-viewport.canvas-theme-white{
+  background-color:#f5f7fa;
+  background-image:radial-gradient(#d9e0e8 0.7px,transparent 0.7px);
+}
+.canvas-viewport.canvas-theme-beige{
+  background-color:#eee7d8;
+  background-image:radial-gradient(#d4c9b5 0.7px,transparent 0.7px);
+}
+.canvas-viewport.canvas-theme-white .station-object text{
+  stroke:#f5f7fa;
+}
+.canvas-viewport.canvas-theme-beige .station-object text{
+  stroke:#eee7d8;
+}
+.canvas-viewport.canvas-theme-blue .station-object text{
+  stroke:#0b1726;
+}
+.canvas-viewport.canvas-theme-white .canvas-hint,
+.canvas-viewport.canvas-theme-beige .canvas-hint{
+  color:#626b75;
+}
+.canvas-viewport.canvas-theme-white .canvas-coordinates,
+.canvas-viewport.canvas-theme-beige .canvas-coordinates{
+  color:#626b75;
+}
+.canvas-viewport.canvas-theme-white:fullscreen,
+.canvas-viewport.canvas-theme-beige:fullscreen,
+.canvas-viewport.canvas-theme-blue:fullscreen{
+  background-image:inherit;
+}
