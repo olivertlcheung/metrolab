@@ -86,9 +86,6 @@ export default function App() {
   const [authEmail, setAuthEmail] = useState('')
   const [authPassword, setAuthPassword] = useState('')
   const [authUsername, setAuthUsername] = useState('')
-  const [adultConfirmed, setAdultConfirmed] = useState(false)
-  const [termsAccepted, setTermsAccepted] = useState(false)
-  const [privacyAccepted, setPrivacyAccepted] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [authNotice, setAuthNotice] = useState('')
@@ -113,22 +110,12 @@ export default function App() {
     if (authMode === 'signup') {
       setAuthError('Public registration is temporarily unavailable while the Terms of Service and Privacy Policy are being finalized. You can still use Guest Mode or sign in to an existing account.')
       return
-      if (!adultConfirmed || !termsAccepted || !privacyAccepted) { setAuthError('Confirm that you are 18 or older and accept both legal documents.'); return }
-      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$/.test(authPassword)) { setAuthError('Password must be at least 8 characters and include uppercase, lowercase, and a number.'); return }
-      if (!authUsername.trim()) { setAuthError('Please enter a username.'); return }
     }
     setAuthBusy(true)
     try {
-      if (authMode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword, options: { data: { username: authUsername.trim() } } })
-        if (error) throw error
-        if (data.session) { setSession(data.session); setShowEntry(false) }
-        else { setAuthNotice('Account created. Check your inbox for the email verification link, then sign in.'); setAuthMode('signin') }
-      } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
-        if (error) throw error
-        setSession(data.session); setShowEntry(false)
-      }
+      const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
+      if (error) throw error
+      setSession(data.session); setShowEntry(false)
     } catch (error) { setAuthError(error instanceof Error ? error.message : 'Authentication failed. Please try again.') }
     finally { setAuthBusy(false) }
   }
