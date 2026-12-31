@@ -186,3 +186,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 .entry-brand{position:absolute;bottom:24px;color:#87919b;font:700 10px 'DM Mono',monospace;letter-spacing:2px}
 .entry-brand span{font-weight:400;color:#59636e}
 @media(max-width:520px){.entry-language{top:18px;right:18px}.entry-card{padding:36px 24px 29px}.entry-card h1{font-size:23px}}
+
+
+/* Supabase authentication and account menu */
+.auth-card{max-height:calc(100vh - 120px);overflow-y:auto}
+.auth-form{display:grid;gap:12px;text-align:left}
+.auth-form h2{margin:0 0 3px;text-align:center;font-size:16px;font-weight:600;color:#e9edf0}
+.auth-form>label{display:grid;gap:6px;color:#aab4bd;font-size:10px;text-align:left}
+.auth-form>label input{height:39px;width:100%;border:1px solid #39434c;border-radius:5px;background:#0f1419;color:#eef1f4;padding:0 11px;font:12px 'DM Sans',sans-serif;outline:none}
+.auth-form>label input:focus{border-color:#a9c75e}
+.auth-consents{display:grid;gap:9px;margin:2px 0;color:#b8c1c8;font-size:10px;line-height:1.5}
+.auth-check{display:flex;align-items:flex-start;gap:8px}
+.auth-check input{margin:2px 0 0;accent-color:#d8f36a}
+.auth-check a,.auth-switch button{color:#d8f36a;text-decoration:underline;text-underline-offset:2px}
+.auth-consents small{color:#89939e;font-size:9px}
+.auth-message{padding:9px 10px;border-radius:5px;font-size:10px;line-height:1.5;text-align:left;overflow-wrap:anywhere}
+.auth-message.error{border:1px solid #684149;background:#281a20;color:#f0a6ad}
+.auth-message.success{border:1px solid #465b32;background:#1c281a;color:#d8f36a}
+.auth-back{height:30px!important;border:1px solid #343d46!important;background:transparent;color:#aeb8c1}
+.auth-switch{text-align:center;color:#87919b;font-size:10px}
+.auth-switch button{border:0;background:transparent;font:inherit}
+.account-control{position:relative}
+.account-button{height:30px;max-width:150px;display:flex;align-items:center;gap:6px;padding:0 9px;border:1px solid #343c45;border-radius:5px;background:#191e24;color:#cbd2d8;font-size:10px}
+.account-button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-menu{position:absolute;right:0;top:36px;z-index:20;min-width:190px;padding:8px;border:1px solid #39434c;border-radius:6px;background:#171c22;box-shadow:0 12px 35px #0009;display:grid;gap:5px}
+.account-menu button{height:30px;padding:0 9px;text-align:left;border:0;border-radius:4px;background:transparent;color:#dce2e7;font-size:10px}
+.account-menu button:hover{background:#252d34;color:#d8f36a}
+.account-email{padding:5px 8px;color:#89939e;font-size:9px;overflow-wrap:anywhere}
+@media(max-width:720px){.account-button{max-width:92px}.top-actions{gap:3px}}
