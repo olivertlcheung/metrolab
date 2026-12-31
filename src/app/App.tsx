@@ -802,7 +802,7 @@ export default function App() {
           <div className="entry-divider"><span>{a('or')}</span></div>
           <button className="entry-guest" type="button" onClick={() => setShowEntry(false)}>{entry.guest}<ChevronRight size={17} /></button>
         </div> : <form className="auth-form" onSubmit={submitAuth}>
-          <h2>{authMode === 'signin' ? a('login') : a('register')}</h2>
+          
           {authMode === 'signup' && <label>{a('username')}<input required minLength={2} maxLength={32} autoComplete="nickname" value={authUsername} onChange={e => setAuthUsername(e.target.value)} placeholder={a('usernameHint')} /></label>}
           <label>{a('email')}<input required type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" /></label>
           <label>{a('password')}<input required type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder={authMode === 'signup' ? a('passwordHint') : a('password')} /></label>
