@@ -173,22 +173,6 @@ export default function App() {
   useEffect(() => { if (project.name === 'Untitled Network' || Object.values(translations).some(locale => locale.untitled === project.name)) setProject(v => ({ ...v, name: t('untitled') })) }, [language])
   useEffect(() => { if (!project.lines.some(l => l.id === activeLineId)) setActiveLineId(project.lines[0]?.id ?? null) }, [project.lines, activeLineId])
   useEffect(() => {
-    const onBlankAreaPointerDown = (e: PointerEvent) => {
-      const target = e.target
-      if (!(target instanceof Element)) return
-      if (target.closest('.canvas-viewport')) return
-      if (target.closest('button, a, input, select, textarea, [role="button"], [contenteditable="true"], .line-drawer, .inspector, [role="dialog"]')) return
-      setContinuousDrawing(v => {
-        const next = !v
-        setLineStart(null)
-        setNewDrawingSession(next)
-        return next
-      })
-    }
-    document.addEventListener('pointerdown', onBlankAreaPointerDown)
-    return () => document.removeEventListener('pointerdown', onBlankAreaPointerDown)
-  }, [])
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const editing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable
       if (e.key !== 'Meta' && e.key !== 'Control' && (e.metaKey || e.ctrlKey)) modifierUsedWithOtherKey.current = true
@@ -762,8 +746,8 @@ export default function App() {
             {languageOptions.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
           </select>
           {tools.map(({ id, label, shortcut, icon: Icon }) => <button key={id} className={`tool-button ${activeTool === id ? 'active' : ''}`} onClick={() => { setActiveTool(id); setLineStart(null) }} title={`${t(label)} (${shortcut})`}><Icon size={19} /><span>{t(label)}</span><kbd>{shortcut}</kbd></button>)}
-          <button ref={continuousToggleRef} className={`tool-button continuous-drawing-toggle ${continuousDrawing ? 'active' : ''}`} onClick={() => { setContinuousDrawing(v => !v); setLineStart(null); setNewDrawingSession(!continuousDrawing) }} title={t('continuousDrawing')} aria-pressed={continuousDrawing}><Route size={18}/><span>{t('continuousDrawing')}</span><kbd>⌘ / Ctrl</kbd></button>
           <button ref={addStationToggleRef} className={`tool-button add-station-toggle ${addStationMode ? 'active' : ''}`} onClick={() => setAddStationMode(v => !v)} title={t('addStation')} aria-pressed={addStationMode}><Plus size={18}/><span>{t('addStation')}</span><kbd>Space</kbd></button>
+          <button ref={continuousToggleRef} className={`tool-button continuous-drawing-toggle ${continuousDrawing ? 'active' : ''}`} onClick={() => { setContinuousDrawing(v => !v); setLineStart(null); setNewDrawingSession(!continuousDrawing) }} title={t('continuousDrawing')} aria-pressed={continuousDrawing}><Route size={18}/><span>{t('continuousDrawing')}</span><kbd>⌘ / Ctrl</kbd></button>
           <button className={`tool-button segment-style-toggle ${nextSegmentStyle === 'smart' ? 'active' : ''}`} onClick={() => setNextSegmentStyle(v => v === 'smart' ? null : 'smart')} title={t('smartSegment')} aria-pressed={nextSegmentStyle === 'smart'}><Route size={18}/><span>{t('smartSegment')}</span></button>
           {nextSegmentStyle !== 'smart' && <button className="tool-button segment-style-toggle active" onClick={() => setNextSegmentStyle(v => v === 'diagonal' ? 'orthogonal' : 'diagonal')} title={t(nextSegmentStyle === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')} aria-pressed="true"><Route size={18}/><span>{t(nextSegmentStyle === 'diagonal' ? 'diagonalSegment' : 'orthogonalSegment')}</span></button>}
           <div className="rail-separator" />
