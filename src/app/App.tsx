@@ -818,13 +818,13 @@ export default function App() {
           <div className="auth-switch">{authMode === 'signin' ? a('noAccount') : a('hasAccount')} <button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); setAuthError(''); setAuthNotice('') }}>{authMode === 'signin' ? a('create') : entry.signIn}</button></div>
         </form>}
       </section>
-      <div className="entry-brand">METROLAB STUDIO <span>STUDIO</span></div>
+      <div className="entry-brand">METROLAB STUDIO</div>
     </main>
   )
   return (
     <main className="studio" style={{fontFamily}}>
       <header className="topbar">
-        <div className="brand"><div className="brand-mark"><Route size={19} strokeWidth={2.4} /></div><span>METRO<span className="brand-light">LAB</span></span><span className="version">STUDIO</span></div>
+        <div className="brand"><div className="brand-mark"><Route size={19} strokeWidth={2.4} /></div><span>METRO<span className="brand-light">LAB</span></span></div>
         <div className="project-name"><input aria-label="Project name" value={project.name} onChange={e => setProject(v => ({ ...v, name: e.target.value }))} onFocus={e => e.currentTarget.select()} spellCheck={false} /><span className="saved-dot" title={t("autoSavedTitle")} /></div>
         <div className="top-actions">
           <div className="account-control"><button className="account-button" onClick={() => setAccountMenuOpen(v => !v)}>{session ? accountName : a('guest')} <ChevronDown size={13}/></button>{accountMenuOpen && <div className="account-menu">{session ? <><div className="account-email">{session.user.email}</div><button onClick={signOut}>{a('signOut')}</button></> : <><div className="account-email">{a('guestNote')}</div><button onClick={() => { setShowEntry(true); setAuthMode("signin"); setAccountMenuOpen(false) }}>Sign in</button><button onClick={() => { setShowEntry(true); setAuthMode("signup"); setAccountMenuOpen(false) }}>Create account</button></>}</div>}</div>
