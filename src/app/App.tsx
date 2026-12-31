@@ -89,6 +89,8 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [authNotice, setAuthNotice] = useState('')
+  const [adultConfirmed, setAdultConfirmed] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
@@ -108,14 +110,22 @@ export default function App() {
     setAuthError(''); setAuthNotice('')
     if (!supabase) { setAuthError('Authentication is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your deployment environment.'); return }
     if (authMode === 'signup') {
-      setAuthError('Public registration is temporarily unavailable while the Terms of Service and Privacy Policy are being finalized. You can still use Guest Mode or sign in to an existing account.')
-      return
+      if (!adultConfirmed || !termsAccepted) { setAuthError('Confirm that you are at least 18 and accept the Terms of Service and Privacy Policy.'); return }
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$/.test(authPassword)) { setAuthError('Password must be at least 8 characters and include uppercase, lowercase, and a number.'); return }
+      if (authUsername.trim().length < 2) { setAuthError('Username must contain at least 2 characters.'); return }
     }
     setAuthBusy(true)
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
-      if (error) throw error
-      setSession(data.session); setShowEntry(false)
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword, options: { data: { username: authUsername.trim() } } })
+        if (error) throw error
+        if (data.session) { setSession(data.session); setShowEntry(false) }
+        else { setAuthNotice('Registration received. Check your email and confirm your address before signing in.'); setAuthMode('signin'); setAuthPassword('') }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
+        if (error) throw error
+        setSession(data.session); setShowEntry(false)
+      }
     } catch (error) { setAuthError(error instanceof Error ? error.message : 'Authentication failed. Please try again.') }
     finally { setAuthBusy(false) }
   }
@@ -784,10 +794,14 @@ export default function App() {
           {authMode === 'signup' && <label>Username<input required minLength={2} maxLength={32} autoComplete="nickname" value={authUsername} onChange={e => setAuthUsername(e.target.value)} placeholder="Your username" /></label>}
           <label>Email address<input required type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" /></label>
           <label>Password<input required type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder={authMode === 'signup' ? 'At least 8 characters' : 'Your password'} /></label>
-          {authMode === 'signup' && <div className="auth-message error" role="status">Public registration is temporarily unavailable while the Terms of Service and Privacy Policy are being prepared. Guest Mode and existing-account sign-in remain available.</div>}
+          {authMode === 'signup' && <div className="auth-consent">
+            <label className="auth-check"><input type="checkbox" checked={adultConfirmed} onChange={e => setAdultConfirmed(e.target.checked)} /> I confirm that I am at least 18 years old.</label>
+            <label className="auth-check"><input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} /> I have read and agree to the <a href="/terms.html" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a>.</label>
+            <p className="auth-footnote">Use a unique password. MetroLab project files remain stored locally on your device.</p>
+          </div>}
           {authError && <div className="auth-message error" role="alert">{authError}</div>}
           {authNotice && <div className="auth-message success" role="status">{authNotice}</div>}
-          <button className="entry-primary" type="submit" disabled={authBusy || authMode === 'signup'}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in' : 'Registration temporarily unavailable'}</button>
+          <button className="entry-primary" type="submit" disabled={authBusy || (authMode === 'signup' && (!adultConfirmed || !termsAccepted))}>{authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in' : 'Create account'}</button>
           {authMode === 'signin' && <button className="auth-back" type="button" disabled={resetBusy} onClick={sendPasswordReset}>{resetBusy ? 'Sending reset link…' : 'Forgot password? Send reset link'}</button>}
           <button className="auth-back" type="button" onClick={() => { setAuthMode('welcome'); setAuthError(''); setAuthNotice('') }}>Back</button>
           <div className="auth-switch">{authMode === 'signin' ? "Don't have an account?" : 'Already have an account?'} <button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); setAuthError(''); setAuthNotice('') }}>{authMode === 'signin' ? 'Create one' : 'Sign in'}</button></div>
