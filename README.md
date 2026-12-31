@@ -1,10 +1,10 @@
-# MetroLab
+# MetroLab Studio
 
 A creative schematic railway network design lab & studio.
 
 ## Development
 
-MetroLab is built with React, TypeScript, and Vite.
+MetroLab Studio is built with React, TypeScript, and Vite.
 
 ```bash
 npm install
