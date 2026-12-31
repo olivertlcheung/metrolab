@@ -796,7 +796,7 @@ export default function App() {
           <label>Password<input required type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder={authMode === 'signup' ? 'At least 8 characters' : 'Your password'} /></label>
           {authMode === 'signup' && <div className="auth-consent">
             <label className="auth-check"><input type="checkbox" checked={adultConfirmed} onChange={e => setAdultConfirmed(e.target.checked)} /> I confirm that I am at least 18 years old.</label>
-            <label className="auth-check"><input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} /> I have read and agree to the <a href="/terms.html" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a>.</label>
+            <label className="auth-check"><input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} /> I have read and agree to the <a href="./terms.html" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="./privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a>.</label>
             <p className="auth-footnote">Use a unique password. MetroLab project files remain stored locally on your device.</p>
           </div>}
           {authError && <div className="auth-message error" role="alert">{authError}</div>}
