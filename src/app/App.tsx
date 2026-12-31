@@ -818,7 +818,6 @@ export default function App() {
           <button className="auth-back" type="button" onClick={() => { setAuthMode('welcome'); setAuthError(''); setAuthNotice('') }}>{a('back')}</button>
           <div className="auth-switch">{authMode === 'signin' ? a('noAccount') : a('hasAccount')} <button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); setAuthError(''); setAuthNotice('') }}>{authMode === 'signin' ? a('create') : entry.signIn}</button></div>
         </form>}
-        {!supabase && <div className="auth-message error">{a('setup')}</div>}
       </section>
       <div className="entry-brand">METROLAB <span>STUDIO</span></div>
     </main>
